@@ -1204,6 +1204,29 @@
   .cs-t th{text-align:left;}
   .cs-t td,.cs-t th{padding:8px 0;}
   .cs-t .num{text-align:right;font-variant-numeric:tabular-nums;}
+  .cs-break + .cs-break{margin-top:0;font-size:12.5px;}
+  .cs-facts{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin:4px 0 12px;}
+  .cs-facts > div{padding:10px 14px 10px 0;display:flex;flex-direction:column;gap:2px;}
+  .cs-facts > div + div{padding-left:14px;border-left:1px solid var(--border);}
+  .cs-facts b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .cs-facts em{font-style:normal;font-size:12.5px;color:var(--text-muted);}
+  .cs-note{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-left:3px solid var(--accent);padding:6px 0 6px 12px;margin:0 0 12px;font-size:13.5px;}
+  .cs-scroll{overflow-x:auto;}
+  .cs-age{white-space:nowrap;}
+  .cs-age::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--text-muted);}
+  .cs-age.late::before{background:var(--ink);}
+  .cs-age.warn{color:var(--warning);} .cs-age.warn::before{background:var(--warning);}
+  .cs-age.crit{color:var(--critical);font-weight:600;} .cs-age.crit::before{background:var(--critical);}
+  .cs-age.due{color:var(--text-muted);}
+  .cs-pend{color:var(--accent);white-space:nowrap;}
+  .cs-muted{color:var(--text-muted);}
+  @media (max-width:640px){
+    .cs-big{font-size:32px;}
+    .cs-facts{grid-template-columns:1fr;}
+    .cs-facts > div + div{padding-left:0;border-left:0;border-top:1px solid var(--border);}
+    .cs-t .cs-sm-hide{display:none;}
+    .cs-t .cs-tot-l{white-space:nowrap;}
+  }
   /* ---------- Insert panel (right) and Style dock (bottom) ---------- */
   .ins-panel{width:300px;border-left:var(--rule) solid var(--ink);background:var(--surface);position:fixed;right:0;top:var(--ins-top,0px);bottom:var(--ins-bottom,0px);z-index:30;overflow:auto;padding:18px 18px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;}
   .app.ins-open > .main > :not(.topbar):not(.style-dock){margin-right:300px;}

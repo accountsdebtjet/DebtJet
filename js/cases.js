@@ -333,18 +333,56 @@
   /* ---------- case detail ---------- */
   var EVENT_TONE = { escalated:'crit', no_response:'warn', letter_sent:'warn', payment_plan_accepted:'ok', invoice_issued:'ok', invoice_due:'ok', reminder_sent:'ok', portal_viewed:'ok', note_added:'ok', payment_logged:'ok', debt_recovery_started:'warn', tribunal_referred:'crit', resolved:'ok' };
 
-  // Case summary, ledger style: what's owed, how it's made up, and each invoice's due date.
+  // Case summary, ledger style: what's owed, how it's made up, and each invoice's state.
+  // One highlight only (the total). Lateness uses tone, not the highlighter.
   function caseSummaryHtml(c){
-    var today = new Date(); today.setHours(0, 0, 0, 0);
-    var lateTxt = function(due){ if(!due) return '—'; var d = Math.round((today - new Date(due + 'T00:00:00')) / 86400000); return d > 0 ? '<span class="hl">' + d + ' day' + (d === 1 ? '' : 's') + ' late</span>' : (d === 0 ? 'Due today' : 'Due in ' + (-d) + ' day' + (d === -1 ? '' : 's')); };
-    var invs = (c.invoices || []).slice().sort(function(a, b){ return String(a.due_date || '').localeCompare(String(b.due_date || '')); });
+    var did = c.debtor && c.debtor.id;
+    var rows = (c.invoices || []).slice().sort(function(a, b){ return String(a.due_date || '').localeCompare(String(b.due_date || '')); }).map(function(i){
+      var ch = invoiceCharges({ id: i.id, case_id: c.id, debtor_id: did, issued_date: i.issued_date, due_date: i.due_date, balance: i.outstanding });
+      var amt = r2((ch.interest || 0) + (ch.feeTotal || 0));
+      return { i: i, ch: ch, applied: ch.applied ? amt : 0, pending: ch.state === 'pending' ? amt : 0 };
+    });
+    var sum = function(k){ return r2(rows.reduce(function(s, r){ return s + r[k]; }, 0)); };
+    var principal = r2(rows.reduce(function(s, r){ return s + r.i.outstanding; }, 0));
+    var interest = r2(rows.reduce(function(s, r){ return s + (r.ch.applied ? r.ch.interest : 0); }, 0));
+    var fees = r2(rows.reduce(function(s, r){ return s + (r.ch.applied ? r.ch.feeTotal : 0); }, 0));
+    var pending = sum('pending'), total = r2(principal + interest + fees);
+    var over = rows.filter(function(r){ return r.i.daysOverdue > 0; });
+    var soon = rows.filter(function(r){ return !(r.i.daysOverdue > 0); });
+    var oldest = over.reduce(function(m, r){ return Math.max(m, r.i.daysOverdue); }, 0);
+    var plural = function(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var today = localTodayISO();
+    var ageTxt = function(i){
+      if(!i.due_date) return '<span class="cs-age">—</span>';
+      var d = isoDiff(today, i.due_date);
+      if(d > 0) return '<span class="cs-age ' + (d >= 90 ? 'crit' : d >= 30 ? 'warn' : 'late') + '">' + plural(d, 'day') + ' overdue</span>';
+      return '<span class="cs-age due">' + (d === 0 ? 'Due today' : 'Due in ' + plural(-d, 'day')) + '</span>';
+    };
+    var chTxt = function(r){
+      if(r.applied) return money(r.applied);
+      if(r.pending) return '<span class="cs-pend" title="Waiting for approval under Interest &amp; Fees">' + money(r.pending) + ' to approve</span>';
+      if(r.ch.state === 'waiting') return '<span class="cs-muted">' + escapeHtml(r.ch.label) + '</span>';
+      return '<span class="cs-muted">—</span>';
+    };
+    var terms = did ? resolveTerms(did, null) : { ok: false, label: 'No terms on file' };
+    var breakdown = [money(principal) + ' in invoices'];
+    if(interest) breakdown.push(money(interest) + ' interest');
+    if(fees) breakdown.push(money(fees) + ' fees');
+    var basis = terms.ok ? (terms.cfg.interest_enabled ? r2(terms.cfg.rate_pa * 100) + '% a year under ' + escapeHtml(terms.doc.title) : 'Under ' + escapeHtml(terms.doc.title)) : 'No interest or fees: ' + escapeHtml(String(terms.label || '').toLowerCase());
     return '<section class="case-sum">'
-      + '<div class="cs-top"><div><div class="cs-k">Owing</div><div class="cs-big"><span class="hl">' + money(c.total) + '</span></div>'
-      + '<div class="cs-break">' + money(c.amount) + ' in invoices' + (c.interest ? ' + ' + money(c.interest) + ' interest (' + (c.interestRate * 100).toFixed(0) + '% a year, per invoice)' : '') + '</div></div>'
+      + '<div class="cs-top"><div><div class="cs-k">Owing</div><div class="cs-big"><span class="hl">' + money(total) + '</span></div>'
+      + '<div class="cs-break">' + breakdown.join(' + ') + '</div>'
+      + '<div class="cs-break">' + basis + '</div></div>'
       + '<div class="cs-status"><div class="cs-k">Status</div>' + pill(c.status) + '</div></div>'
-      + '<table class="cs-t"><thead><tr><th scope="col">Invoice</th><th scope="col">Due</th><th scope="col">Late</th><th scope="col" class="num">Amount</th></tr></thead><tbody>'
-      + invs.map(function(i){ return '<tr><td>' + escapeHtml(i.invoice_number || '—') + '</td><td>' + (i.due_date ? fmt(i.due_date) : '—') + '</td><td>' + lateTxt(i.due_date) + '</td><td class="num">' + money(i.amount) + '</td></tr>'; }).join('')
-      + '<tr class="tot"><td colspan="3">Total owing</td><td class="num">' + money(c.total) + '</td></tr></tbody></table></section>';
+      + '<div class="cs-facts">'
+        + '<div><span class="cs-k">Overdue</span><b>' + (over.length ? money(r2(over.reduce(function(s, r){ return s + r.i.outstanding; }, 0))) : '—') + '</b><em>' + (over.length ? plural(over.length, 'invoice') + ', oldest ' + plural(oldest, 'day') : 'Nothing overdue') + '</em></div>'
+        + '<div><span class="cs-k">Not due yet</span><b>' + (soon.length ? money(r2(soon.reduce(function(s, r){ return s + r.i.outstanding; }, 0))) : '—') + '</b><em>' + plural(soon.length, 'invoice') + '</em></div>'
+        + '<div><span class="cs-k">Interest &amp; fees</span><b>' + money(r2(interest + fees)) + '</b><em>' + (pending ? money(pending) + ' waiting for approval' : 'Included in the total') + '</em></div>'
+      + '</div>'
+      + (pending ? '<div class="cs-note"><span>' + money(pending) + ' of interest and fees is waiting for your approval, so it isn’t in the total yet.</span><button class="btn sm" data-cs-review>Review charges</button></div>' : '')
+      + '<div class="cs-scroll"><table class="cs-t"><thead><tr><th scope="col">Invoice</th><th scope="col" class="cs-sm-hide">Due</th><th scope="col">Status</th><th scope="col" class="num cs-sm-hide">Amount</th><th scope="col" class="num cs-sm-hide">Interest &amp; fees</th><th scope="col" class="num">Owing</th></tr></thead><tbody>'
+      + rows.map(function(r){ var i = r.i; return '<tr><td>' + escapeHtml(i.invoice_number || '—') + '</td><td class="cs-sm-hide">' + (i.due_date ? fmt(i.due_date) : '—') + '</td><td>' + ageTxt(i) + '</td><td class="num cs-sm-hide">' + money(i.outstanding) + '</td><td class="num cs-sm-hide">' + chTxt(r) + '</td><td class="num">' + money(r2(i.outstanding + r.applied)) + '</td></tr>'; }).join('')
+      + '<tr class="tot"><td class="cs-tot-l">Total owing</td><td class="cs-sm-hide"></td><td></td><td class="num cs-sm-hide">' + money(principal) + '</td><td class="num cs-sm-hide">' + money(r2(interest + fees)) + '</td><td class="num">' + money(total) + '</td></tr></tbody></table></div></section>';
   }
   function renderPipeline(c){
     var idx = pipelineIndex(c.status);
@@ -415,6 +453,8 @@
     await loadDebtorContacts(c.debtor.id);
     renderContactCard(c); wireContactCard(c);
     document.getElementById('backToCases').addEventListener('click', function(){ showView('cases'); setActiveNav('cases'); });
+    var reviewBtn = document.getElementById('detailView').querySelector('[data-cs-review]');
+    if(reviewBtn) reviewBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('invoices'); });
     var gotoBtn = document.getElementById('detailView').querySelector('[data-goto]');
     if(gotoBtn) gotoBtn.addEventListener('click', function(){ selectLetterCase(c.id); showView('letters'); setActiveNav('letters'); });
     document.getElementById('logPaymentBtn').addEventListener('click', async function(){

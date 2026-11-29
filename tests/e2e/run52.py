@@ -1,0 +1,61 @@
+# Case summary: totals include applied interest and fees, charges waiting for approval are shown (not hidden),
+# lateness uses tone instead of the highlighter, and the layout works at a narrow width.
+import asyncio, os, sys, re
+HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+APP='file://'+os.path.abspath(os.path.join(HERE,'..','..','index.html'))
+OUT=os.path.join(HERE,'out'); os.makedirs(OUT, exist_ok=True)
+CHROME=os.environ.get('CHROME_PATH') or None
+from check import check
+from playwright.async_api import async_playwright
+def money(s): return float(re.sub(r'[^0-9.\-]', '', s) or 0)
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        pg = await b.new_page(viewport={'width':1400,'height':1000}); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        async def route(r):
+            u=r.request.url
+            if 'supabase' in u and u.endswith('.js'): await r.fulfill(path=os.path.join(HERE,'fake-supabase.js'), content_type='application/javascript')
+            elif u.startswith('file://'): await r.continue_()
+            else: await r.abort()
+        await pg.route('**/*', route)
+        await pg.goto(APP); await pg.wait_for_timeout(900)
+        cid = await pg.evaluate("cases.filter(c=>c.invoices.some(i=>i.daysOverdue>30))[0].id")
+        await pg.evaluate("openCase(%r)" % cid); await pg.wait_for_timeout(800)
+        sec = await pg.query_selector('.case-sum')
+        check(sec is not None, 'Case summary shows')
+        check(await pg.locator('.case-sum .hl').count() == 1, 'Only the total uses the highlighter')
+        check(await pg.locator('.case-sum .cs-age.crit, .case-sum .cs-age.warn, .case-sum .cs-age.late').count() >= 1, 'Overdue rows use a tone marker')
+        txt = await pg.inner_text('.case-sum')
+        check('Interest & fees' in txt or 'INTEREST & FEES' in txt.upper(), 'Interest and fees column and fact shown')
+        # Totals add up: big total = sum of Owing column; and matches the case total used in lists.
+        big = money(await pg.inner_text('.cs-big'))
+        owing = await pg.eval_on_selector_all('.cs-t tbody tr:not(.tot) td:last-child', 'els=>els.map(e=>e.textContent)')
+        check(abs(big - sum(money(x) for x in owing)) < 0.02, 'Total equals the sum of invoice rows', big)
+        ctot = await pg.evaluate("cases.find(c=>c.id===%r).total" % cid)
+        check(abs(big - ctot) < 0.02, 'Case total (lists, letters) includes fees too', [big, ctot])
+        await pg.screenshot(path=os.path.join(OUT,'run52_auto.png'), full_page=False, clip={'x':0,'y':0,'width':1400,'height':1000})
+        # Approve-first mode: charges show as waiting and are left out of the total.
+        await pg.evaluate("orgCharges.apply_mode='manual'; openCase(%r)" % cid); await pg.wait_for_timeout(800)
+        check(await pg.locator('.case-sum .cs-note').count() == 1, 'Waiting-for-approval note shows')
+        check(await pg.locator('.case-sum .cs-pend').count() >= 1, 'Rows show charges to approve')
+        big2 = money(await pg.inner_text('.cs-big'))
+        prin = await pg.evaluate("cases.find(c=>c.id===%r).invoices.reduce((s,i)=>s+i.outstanding,0)" % cid)
+        check(abs(big2 - prin) < 0.02, 'Total leaves out charges awaiting approval', [big2, prin])
+        await pg.click('[data-cs-review]'); await pg.wait_for_timeout(600)
+        check(await pg.is_visible('.view[data-view="interest"]'), 'Review charges opens Interest & Fees')
+        # Narrow width, dark mode.
+        await pg.evaluate("openCase(%r)" % cid); await pg.wait_for_timeout(600)
+        await pg.set_viewport_size({'width':420,'height':900}); await pg.wait_for_timeout(300)
+        over = await pg.evaluate("(()=>{const s=document.querySelector('.case-sum'); return s.scrollWidth - s.clientWidth;})()")
+        check(over <= 1, 'No sideways scrolling at narrow width', over)
+        check(not await pg.is_visible('.cs-t th.cs-sm-hide'), 'Narrow width hides the extra columns')
+        al = await pg.evaluate("(()=>{const t=document.querySelector('.cs-t'); const a=t.querySelector('thead th:last-child').getBoundingClientRect(), b=t.querySelector('tr.tot td:last-child').getBoundingClientRect(); return Math.abs(a.right-b.right);})()")
+        check(al < 1, 'Total lines up with the Owing column at narrow width', al)
+        await pg.locator('.case-sum').screenshot(path=os.path.join(OUT,'run52_narrow.png'))
+        await pg.emulate_media(color_scheme='dark'); await pg.set_viewport_size({'width':1400,'height':1000}); await pg.wait_for_timeout(300)
+        al = await pg.evaluate("(()=>{const t=document.querySelector('.cs-t'); const a=t.querySelector('thead th:last-child').getBoundingClientRect(), b=t.querySelector('tr.tot td:last-child').getBoundingClientRect(); return Math.abs(a.right-b.right);})()")
+        check(al < 1, 'Total lines up with the Owing column at full width', al)
+        await pg.locator('.case-sum').screenshot(path=os.path.join(OUT,'run52_dark.png'))
+        print('errs', errs); await b.close()
+asyncio.run(main())

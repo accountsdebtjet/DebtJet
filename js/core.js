@@ -153,18 +153,19 @@
         var days = i.due_date ? Math.max(0, daysPastDue(i.due_date)) : 0;
         // Interest only under the customer's accepted terms (Interest & Fees → Terms & rules).
         var ch = invoiceCharges({ id: i.id, case_id: c.id, debtor_id: c.debtor_id, issued_date: i.issued_date, due_date: i.due_date, balance: outstanding });
-        var interest = ch.applied ? ch.interest : 0;
-        return Object.assign({}, i, { paid: paidBy[i.id]||0, outstanding: outstanding, daysOverdue: days, interest: interest });
+        var interest = ch.applied ? ch.interest : 0, fees = ch.applied ? ch.feeTotal : 0;
+        return Object.assign({}, i, { paid: paidBy[i.id]||0, outstanding: outstanding, daysOverdue: days, interest: interest, fees: fees });
       }).filter(function(i){ return i.outstanding > 0.009; });
       var principal = Math.round(open.reduce(function(s,i){ return s + i.outstanding; }, 0) * 100) / 100;
       var daysOverdue = open.reduce(function(mx,i){ return Math.max(mx, i.daysOverdue); }, 0);
       var interest = Math.round(open.reduce(function(s,i){ return s + i.interest; }, 0) * 100) / 100;
+      var fees = Math.round(open.reduce(function(s,i){ return s + i.fees; }, 0) * 100) / 100;
       return {
         id: c.id, status: c.status, interestRate: rateForDebtor(c.debtor_id), tribunalBody: c.tribunal_body,
         debtor: c.debtors || {}, invoices: open,
         invoiceNumber: open[0] ? open[0].invoice_number : '—',
         dueDate: open[0] ? open[0].due_date : null,
-        amount: principal, daysOverdue: daysOverdue, interest: interest, total: principal + interest
+        amount: principal, daysOverdue: daysOverdue, interest: interest, fees: fees, total: Math.round((principal + interest + fees) * 100) / 100
       };
     });
   }
