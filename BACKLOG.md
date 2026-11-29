@@ -1,4 +1,4 @@
-# DebtJet backlog (28 Nov 2026)
+# DebtJet backlog (29 Nov 2026)
 
 How to use this list:
 - Agents pick the top unblocked item in the highest-priority section, follow `CLAUDE.md`, and tick the item off with the date and commit.
@@ -27,7 +27,7 @@ Do these first. Each one speeds up everything after it.
 ## P1 — Product: finish the core journey
 | # | Item | Size | Parallel | Notes |
 |---|---|---|---|---|
-| P1 | Send statements and letters from the user's own Gmail or Outlook, and mark them sent automatically | L | Yes | Split it: Gmail send (data stays with Google), Outlook send, then logging and auto-sent. Sending is always in the business's own name. |
+| P1 | Send statements and letters from the user’s own Gmail or Outlook, and mark them sent automatically | L | Yes | **Paused 29 Nov 2026**; option 3 (send from the Gmail add-on, needs I4) preferred. Split it: Gmail send (data stays with Google), Outlook send, then logging and auto-sent. Sending is always in the business's own name. |
 | P2 | ✅ Server-side terms check in `xero-charges` | S | — | Done 28 Nov 2026. `xero-charges` v2 re-checks each item on the server: terms accepted with evidence, document ready, issued after acceptance, not disputed or waived, approved in manual mode, start date, rate and amount (on Xero's balance), and any cap. Logic in `_shared/terms-check.ts` with 13 unit tests; refusals show in the DebtJet dialog (run42). |
 | P3 | ✅ Terms, acceptance and evidence in the claim and evidence pack | M | — | Done 28 Nov 2026. The claim snapshot saves the terms basis; the pack has a new section 3, "Terms and acceptance" (document, acceptance, evidence with file fingerprint, clauses and quotes for interest and each fee). Lodged claims keep the terms as lodged. Claim checks name the terms and clause (run43). |
 | P4 | ✅ Xero payments sync | M | — | Done 28 Nov 2026. `xero-sync` v5 records each Xero payment, credit note and prepayment/overpayment allocation (plus one adjustment if Xero's list doesn't add up), so DebtJet's balance equals Xero's amount due. Rows are keyed by Xero id and locked to the sync (migration `20261128120000_xero_payments.sql`). The first sync after this is a full sync. 7 unit tests; run44. |
