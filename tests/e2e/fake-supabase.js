@@ -154,6 +154,12 @@ window.termsBaseline=termsBaseline; window.termsEvNeeds=termsEvNeeds; window.ter
       createSignedUrl:function(path){ return Promise.resolve({data:{signedUrl:'about:blank#'+path},error:null}); },
       remove:function(paths){ window.__writes.push({storage:'remove',paths:paths}); return Promise.resolve({data:[],error:null}); } }; } },
     functions:{ invoke:function(name,o){ window.__writes.push({fn:name,body:o.body});
+      if(name==='review-evidence'){ var ev0=(DB.terms_evidence||[]).filter(function(e){return e.id===o.body.evidence_id;})[0];
+        if(!ev0) return Promise.resolve({data:null,error:{message:'404',context:{json:function(){return Promise.resolve({error:'Evidence not found.'});}}}});
+        ev0.ai_check={signed_by_customer:'signed',signer_name:'Jordan Pike',signer_position:'Director',signed_date:'2026-05-01',same_terms:'yes',customer_name_in_document:'Bayside Fitout Co Pty Ltd',notes:['The supplier signature section is blank.'],
+          checks:[{key:'signed',state:'ok',text:'Signed for the customer by Jordan Pike (Director).'},{key:'date',state:'ok',text:'Signed on 1 May 2026, the same as the recorded acceptance date.'},{key:'email',state:'ok',text:'Signed on or before the email date (29 Nov 2026).'}]};
+        ev0.ai_checked_at='2026-11-29T10:00:00Z'; ev0.ai_model='fake';
+        return Promise.resolve({data:{ok:true,evidence:ev0},error:null}); }
       if(name==='xero-groups'){ var xb=o.body, xg=(DB.contact_groups||[]).filter(function(g){return g.id===xb.group_id;})[0];
         if(!xg) return Promise.resolve({data:{ok:false,error:'Group not found.'},error:null});
         var deb0=function(id){ return (DB.debtors||[]).filter(function(d){return d.id===id;})[0] || {}; };

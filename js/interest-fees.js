@@ -1079,7 +1079,7 @@
     catch(e){ return null; }
   }
   function evLabel(e){
-    var what = e.source === 'upload' ? (e.file_name || 'File') : (e.description || (e.source === 'gmail' || e.source === 'outlook' ? 'Email' : 'Record'));
+    var what = e.source === 'upload' || (e.file_name && e.storage_path) ? (e.file_name || 'File') : (e.description || (e.source === 'gmail' || e.source === 'outlook' ? 'Email' : 'Record'));
     return (EV_SOURCE[e.source] || 'Evidence') + ': ' + what + (e.party ? ' · ' + e.party : '') + (e.occurred_at ? ' · ' + fmt(e.occurred_at) : '') + (e.grade === 'verified' ? ' ✓' : '');
   }
   function overdueWithoutEvidence(){
@@ -1108,7 +1108,9 @@
       + recs.map(function(a){
           var all = !a.debtor_id && !a.group_id, evs = evFor(a.id);
           return '<tr><td class="k">'+escapeHtml(accWho(a))+'</td><td>'+escapeHtml(fmt(a.accepted_on))+'</td><td>'+escapeHtml(ACCEPT_HOW[a.accepted_how] || '')+(a.note ? '<div class="tr-note">'+escapeHtml(a.note)+'</div>' : '')+'</td>'
-            + '<td>' + evs.map(function(e){ return '<div class="ev-item"><a href="#" data-ev-open="'+escapeHtml(e.id)+'">'+escapeHtml(evLabel(e))+'</a>'+(admin && e.grade !== 'verified' ? ' <button type="button" class="linkbtn" data-ev-del="'+escapeHtml(e.id)+'" title="Remove this evidence" aria-label="Remove evidence">✕</button>' : '')+'</div>'; }).join('')
+            + '<td>' + evs.map(function(e){ return '<div class="ev-item"><a href="#" data-ev-open="'+escapeHtml(e.id)+'">'+escapeHtml(evLabel(e))+'</a>'+(admin && e.grade !== 'verified' ? ' <button type="button" class="linkbtn" data-ev-del="'+escapeHtml(e.id)+'" title="Remove this evidence" aria-label="Remove evidence">✕</button>' : '')
+              + (e.email_subject || e.email_date ? '<div class="tr-note">Email' + (e.email_from ? ' from ' + escapeHtml(e.email_from) : '') + (e.email_date ? ', ' + escapeHtml(fmt(e.email_date)) : '') + (e.email_subject ? ': “' + escapeHtml(e.email_subject) + '”' : '') + (e.external_url ? ' · <a href="#" data-ev-mail="' + escapeHtml(e.id) + '">Open email</a>' : '') + '</div>' : '')
+              + evCheckHtml(e) + '</div>'; }).join('')
             + (admin && !all ? '<button type="button" class="btn sm" data-acc-ev="'+escapeHtml(a.id)+'">+ Evidence</button>' : '') + '</td>'
             + '<td>'+(all ? '<span class="tchip no">Doesn’t count</span><div class="tr-note">Each customer or group needs its own evidence.</div>' : (GRADE_CHIP[a.evidence_grade] || GRADE_CHIP.declared))+'</td>'
             + '<td>'+(admin ? '<button type="button" class="btn sm ghost" data-acc-del="'+escapeHtml(a.id)+'" title="Remove record" aria-label="Remove record">✕</button>' : '')+'</td></tr>';
@@ -1159,9 +1161,22 @@
     }
     var src = A.src || 'upload', radio = function(v, label, dis){ return '<label class="acc-src'+(dis ? ' dis' : '')+'"><input type="radio" name="accSrc" data-ak-src="'+v+'"'+(src === v ? ' checked' : '')+(dis ? ' disabled' : '')+' /> '+label+'</label>'; };
     h += '<div class="span3"><div class="acc-src-row"><b>Evidence</b>'
-      + radio('upload', 'Upload a file') + radio('email', 'An email in your inbox') + radio('link', 'A link to an email')
+      + radio('upload', 'Upload a file') + radio('eml', 'An email file (.eml)') + radio('email', 'An email logged in DebtJet') + radio('link', 'A link to an email')
       + radio('app', 'From a connected app', true) + '<span class="hint-r">Xero, QuickBooks and ServiceM8: coming soon</span></div>';
     if(src === 'upload') h += '<div class="acc-src-body"><input type="file" data-ak-file accept=".pdf,.docx,.txt,.jpg,.jpeg,.png" />'+(A.file ? ' <span class="tr-note">'+escapeHtml(A.file.name)+'</span>' : '')+'<div class="tr-note">A signed credit application, signed terms, accepted quote, or a photo or scan of one. Up to 10 MB. Kept privately for your organisation.</div></div>';
+    if(src === 'eml'){
+      var E = A.eml;
+      h += '<div class="acc-src-body"><input type="file" data-ak-eml accept=".eml,message/rfc822" />'
+        + '<div class="tr-note">In Gmail, open the email with the signed document, choose ⋮ → <b>Download message</b>, then choose that file here. Your browser reads the date, sender and subject, and takes out the attachment. Only those are saved; the email’s text stays in your inbox.</div>';
+      if(E && E.error) h += '<div class="ev-warn">' + escapeHtml(E.error) + '</div>';
+      else if(E){
+        h += '<dl class="eml-meta"><dt>Email</dt><dd>' + escapeHtml(A.emlName || '') + '</dd><dt>From</dt><dd>' + escapeHtml(E.from || '—') + '</dd><dt>Date</dt><dd>' + (E.date ? escapeHtml(fmt(E.date) + ', ' + new Date(E.date).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) : '—') + '</dd><dt>Subject</dt><dd>' + escapeHtml(E.subject || '—') + '</dd></dl>';
+        h += E.attachments.length ? '<div class="eml-atts"><b>Signed document to keep</b>' + E.attachments.map(function(a, i){ return '<label><input type="radio" name="emlAtt" data-ak-emlatt="' + i + '"' + (A.emlAtt === i ? ' checked' : '') + ' /> ' + escapeHtml(a.name) + ' <span class="tr-note">' + Math.max(1, Math.round(a.bytes.length / 1024)) + ' KB</span></label>'; }).join('') + '</div>'
+          : '<div class="ev-warn">This email has no attached document (PDF, Word, image or text). Save it anyway to keep the email’s details, or upload the signed document instead.</div>';
+        h += '<label class="acc-desc">Link to the email in Gmail or Outlook (optional)<input type="url" data-ak="link" placeholder="https://mail.google.com/…" value="' + escapeHtml(A.link || '') + '" /></label>';
+      }
+      h += '</div>';
+    }
     if(src === 'email') h += '<div class="acc-src-body" id="accEmails"></div>';
     if(src === 'link') h += '<div class="acc-src-body"><input type="url" data-ak="link" placeholder="https://mail.google.com/… or https://outlook.office.com/…" value="'+escapeHtml(A.link || '')+'" /><div class="tr-note">Paste the link to the email in Gmail or Outlook where the customer accepted. The email stays in your inbox.</div></div>';
     h += '<label class="acc-desc">Describe the evidence (optional)<input maxlength="300" data-ak="ev_desc" value="'+escapeHtml(A.ev_desc || '')+'" placeholder="e.g. Credit application signed by J Smith, director" /></label></div>';
@@ -1169,6 +1184,59 @@
     h += '<div class="span3 tr-actions" style="margin:0;"><button type="button" class="btn primary" data-acc="save">Save</button><button type="button" class="btn ghost" data-acc="cancel">Cancel</button>'
       + '<span class="hint-r">Only record customers who agreed to these terms before you supplied them.</span></div></div>';
     return h;
+  }
+  // ---- Email files (.eml): read in the browser. Only the date, sender, subject and the chosen attachment are kept;
+  // the email's text never leaves the browser (hard rule 5: email data stays with its platform).
+  function emlBytesToStr(u8){ var s = ''; for(var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return s; }
+  function emlStrToBytes(s){ var u = new Uint8Array(s.length); for(var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
+  function emlUtf8(bin){ try { return new TextDecoder('utf-8').decode(emlStrToBytes(bin)); } catch(e){ return bin; } }
+  function emlWords(v){
+    return String(v || '').replace(/\?=\s+=\?/g, '?==?').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, function(_, cs, enc, txt){
+      var bin = /b/i.test(enc) ? (function(){ try { return atob(txt); } catch(e){ return ''; } })() : txt.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); });
+      try { return new TextDecoder(cs).decode(emlStrToBytes(bin)); } catch(e){ return bin; }
+    });
+  }
+  function emlSplit(raw){
+    var i = raw.search(/\r?\n\r?\n/); var head = i < 0 ? raw : raw.slice(0, i), body = i < 0 ? '' : raw.slice(i).replace(/^\r?\n\r?\n/, '');
+    var h = {}; head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach(function(line){ var m = line.match(/^([^:\s]+):\s*(.*)$/); if(m){ var k = m[1].toLowerCase(); if(!(k in h)) h[k] = m[2]; } });
+    return { h: h, body: body };
+  }
+  function emlParam(v, name){ var m = String(v || '').match(new RegExp(name + '\\*?=\\s*(?:"([^"]*)"|([^;\\s]+))', 'i')); if(!m) return ''; var x = m[1] != null ? m[1] : m[2]; if(/^utf-8''/i.test(x)) { try { return decodeURIComponent(x.replace(/^utf-8''/i, '')); } catch(e){} } return emlWords(x); }
+  function emlParts(raw, out){
+    var p = emlSplit(raw), ct = p.h['content-type'] || 'text/plain', b = emlParam(ct, 'boundary');
+    if(/^multipart\//i.test(ct) && b){
+      raw = p.body; var sep = '--' + b, segs = raw.split(sep);
+      segs.slice(1).forEach(function(seg){ if(/^--/.test(seg)) return; emlParts(seg.replace(/^\r?\n/, ''), out); });
+      return out;
+    }
+    var name = emlParam(p.h['content-disposition'], 'filename') || emlParam(ct, 'name');
+    if(name){
+      var enc = String(p.h['content-transfer-encoding'] || '').toLowerCase(), bin = p.body;
+      if(enc === 'base64'){ try { bin = atob(bin.replace(/[^A-Za-z0-9+/=]/g, '')); } catch(e){ bin = ''; } }
+      else if(enc === 'quoted-printable') bin = bin.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); });
+      out.push({ name: name.replace(/[\\/]/g, '_').slice(-200), mime: String(ct).split(';')[0].trim().toLowerCase(), bytes: emlStrToBytes(bin) });
+    }
+    return out;
+  }
+  function parseEml(u8){
+    var raw = emlBytesToStr(u8), top = emlSplit(raw);
+    if(!top.h['from'] && !top.h['date']) return { error: 'That doesn’t look like an email file. In Gmail, open the email, choose ⋮ → Download message, and use that .eml file.' };
+    var d = top.h['date'] ? new Date(top.h['date']) : null;
+    var atts = emlParts(raw, []).filter(function(a){ return /\.(pdf|docx|txt|jpe?g|png)$/i.test(a.name) && a.bytes.length; });
+    return { date: d && !isNaN(d) ? d.toISOString() : null, from: emlWords(emlUtf8(top.h['from'] || '')).slice(0, 320), subject: emlWords(emlUtf8(top.h['subject'] || '')).slice(0, 500), attachments: atts };
+  }
+  async function readEmlDraft(file){
+    var A = acceptDraft; if(!A || !file || A.emlFile === file) return;
+    A.emlFile = file;
+    if(file.size > 26214400){ A.eml = { error: 'That email file is over 25 MB.' }; renderWho(); return; }
+    var r = parseEml(new Uint8Array(await file.arrayBuffer()));
+    if(acceptDraft !== A) return;
+    A.eml = r; A.emlName = file.name;
+    if(!r.error){
+      var pdf = r.attachments.filter(function(a){ return /\.pdf$/i.test(a.name); })[0] || r.attachments[0];
+      A.emlAtt = pdf ? r.attachments.indexOf(pdf) : -1;
+    }
+    renderWho();
   }
   async function uploadEvidenceFile(file){
     if(!/\.(pdf|docx|txt|jpe?g|png)$/i.test(file.name)) return { error: 'Upload a PDF, Word (.docx), text, JPG or PNG file.' };
@@ -1189,6 +1257,19 @@
       var f = await uploadEvidenceFile(A.file); if(f.error) return f;
       return { row: Object.assign({ source: 'upload', description: desc }, f) };
     }
+    if(src === 'eml'){
+      var E = A.eml; if(!E || E.error) return { none: true };
+      var lk = (A.link || '').trim();
+      if(lk && !emailLinkOk(lk)) return { error: 'Paste a link to the email in Gmail (mail.google.com) or Outlook (outlook.office.com or outlook.live.com), or leave it empty.' };
+      var row = { source: /outlook\./.test(lk) ? 'outlook' : 'gmail', external_url: lk ? lk.slice(0, 1000) : null, email_date: E.date, email_from: E.from || null, email_subject: E.subject || null,
+        occurred_at: E.date, party: (E.from || '').slice(0, 200) || null, description: desc || (E.subject || '').slice(0, 300) || null };
+      var att = E.attachments[A.emlAtt];
+      if(att){
+        var f = await uploadEvidenceFile(new File([att.bytes], att.name, { type: att.mime || 'application/octet-stream' })); if(f.error) return f;
+        Object.assign(row, f);
+      } else if(!lk) row.external_id = ('eml:' + (E.date || '') + ':' + (E.subject || '')).slice(0, 500);
+      return { row: row };
+    }
     if(src === 'email'){
       var m = (A.emails || []).filter(function(x){ return x.id === A.emailNoteId; })[0]; if(!m) return { none: true };
       return { row: { source: 'gmail', external_id: String(m.email_message_id).slice(0, 500), external_url: gmailLink(m.email_message_id), case_note_id: m.id,
@@ -1201,12 +1282,42 @@
     }
     return { none: true };
   }
+  // DebtJet AI reads each attached document: signed, by whom, when, right terms and customer (review-evidence).
+  async function checkEvidenceWithAi(rows){
+    var ids = (rows || []).filter(function(x){ return x && x.storage_path; }).map(function(x){ return x.id; }).slice(0, 5);
+    if(!ids.length) return;
+    toast('DebtJet AI is checking the document…');
+    var bad = null;
+    for(var i = 0; i < ids.length; i++){
+      evChecking[ids[i]] = true; renderWho();
+      var r = await invokeFn('review-evidence', { evidence_id: ids[i] });
+      delete evChecking[ids[i]];
+      if(r && r.evidence){ termsEvidence = termsEvidence.map(function(x){ return x.id === ids[i] ? r.evidence : x; }); }
+      else bad = (r && r.error) || 'The check didn’t finish.';
+    }
+    renderWho();
+    toast(bad ? 'DebtJet AI couldn’t check the document: ' + bad : 'DebtJet AI has checked the document. See the results under Evidence.');
+  }
+  var evChecking = {};
+  var EV_MARK = { ok: '✓', warn: '!', info: 'i' };
+  function evCheckHtml(e){
+    if(evChecking[e.id]) return '<div class="ev-ai busy">DebtJet AI is checking…</div>';
+    var c = e.ai_check;
+    if(!c) return e.storage_path && canEditPayments() ? '<button type="button" class="linkbtn ev-ai-run" data-ev-check="' + escapeHtml(e.id) + '">Check with DebtJet AI</button>' : '';
+    var warns = (c.checks || []).filter(function(k){ return k.state === 'warn'; }).length;
+    return '<details class="ev-ai' + (warns ? ' has-warn' : '') + '"><summary>DebtJet AI: ' + (warns ? warns + ' thing' + (warns === 1 ? '' : 's') + ' to look at' : 'signed copy checked') + '</summary>'
+      + '<ul>' + (c.checks || []).map(function(k){ return '<li class="' + escapeHtml(k.state) + '"><span aria-hidden="true">' + (EV_MARK[k.state] || '') + '</span> ' + escapeHtml(k.text) + '</li>'; }).join('') + '</ul>'
+      + ((c.notes || []).length ? '<div class="ev-ai-notes">' + c.notes.map(function(n){ return '<div>' + escapeHtml(n) + '</div>'; }).join('') + '</div>' : '')
+      + '<div class="ev-ai-foot">Checked ' + escapeHtml(fmt(e.ai_checked_at)) + ' from the attached document only.' + (canEditPayments() ? ' <button type="button" class="linkbtn" data-ev-check="' + escapeHtml(e.id) + '">Check again</button>' : '') + '</div></details>';
+  }
   async function refreshAfterAcceptance(){ await loadTermsEvidence(); renderTermsTab(); renderChargesPortal(); await loadCases(); renderDashboard(); }
   var whoEl = document.getElementById('termsWho');
   whoEl.addEventListener('input', function(e){
     if(!acceptDraft) return;
     var t = e.target, k = t.getAttribute('data-ak');
     if(t.hasAttribute('data-ak-file')){ acceptDraft.file = t.files && t.files[0] || null; return; }
+    if(t.hasAttribute('data-ak-eml')){ readEmlDraft(t.files && t.files[0]); return; }
+    if(t.hasAttribute('data-ak-emlatt')){ acceptDraft.emlAtt = Number(t.getAttribute('data-ak-emlatt')); return; }
     if(t.hasAttribute('data-ak-src')){ acceptDraft.src = t.getAttribute('data-ak-src'); renderWho(); return; }
     if(t.hasAttribute('data-ak-email')){ acceptDraft.emailNoteId = t.getAttribute('data-ak-email'); return; }
     if(t.hasAttribute('data-ak-declared')){ acceptDraft.declared = t.checked; return; }
@@ -1235,7 +1346,11 @@
       } else if(ev.external_url) window.open(ev.external_url, '_blank', 'noopener');
       return;
     }
+    var mail = e.target.closest('[data-ev-mail]');
+    if(mail){ e.preventDefault(); var em = termsEvidence.filter(function(x){ return x.id === mail.getAttribute('data-ev-mail'); })[0]; if(em && em.external_url && emailLinkOk(em.external_url)) window.open(em.external_url, '_blank', 'noopener'); return; }
     if(!canEditPayments()) return;
+    var chk = e.target.closest('[data-ev-check]');
+    if(chk){ var ce = termsEvidence.filter(function(x){ return x.id === chk.getAttribute('data-ev-check'); })[0]; if(ce) await checkEvidenceWithAi([ce]); return; }
     var evDel = e.target.closest('[data-ev-del]');
     if(evDel){
       var x = termsEvidence.filter(function(y){ return y.id === evDel.getAttribute('data-ev-del'); })[0]; if(!x) return;
@@ -1278,17 +1393,17 @@
       if(evd.error){ toast(evd.error); return; }
       if(evd.none){ toast('Add the evidence: a file, an email from your inbox, or a link to an email.'); return; }
       b.disabled = true;
-      var ie = await sb.from('terms_evidence').insert(Object.assign({ org_id: currentOrg.id, acceptance_id: A.accId }, evd.row));
+      var ie = await sb.from('terms_evidence').insert(Object.assign({ org_id: currentOrg.id, acceptance_id: A.accId }, evd.row)).select('id, storage_path');
       b.disabled = false;
       if(ie.error){ toast('Could not save: ' + ie.error.message); return; }
-      acceptDraft = null; await refreshAfterAcceptance(); toast('Evidence added. Interest and fees under “' + d.title + '” now apply to this customer' + (termsUsable(d) ? '' : ', once you confirm what the terms allow') + '.');
+      acceptDraft = null; await refreshAfterAcceptance(); await checkEvidenceWithAi(ie.data); toast('Evidence added. Interest and fees under “' + d.title + '” now apply to this customer' + (termsUsable(d) ? '' : ', once you confirm what the terms allow') + '.');
       return;
     }
     if(!A.accepted_on){ toast('Enter the date the terms were accepted.'); return; }
     if(A.accepted_on > localTodayISO()){ toast('The acceptance date can’t be in the future.'); return; }
     var targets = A.scope === 'group' ? (A.group_id ? [{ group_id: A.group_id }] : []) : Object.keys(A.debtors).map(function(id){ return { debtor_id: id }; });
     if(!targets.length){ toast(A.scope === 'group' ? 'Choose a contact group.' : 'Tick at least one customer.'); return; }
-    var hasEv = (A.src === 'upload' && A.file) || (A.src === 'email' && A.emailNoteId) || (A.src === 'link' && (A.link || '').trim());
+    var hasEv = (A.src === 'eml' && A.eml && !A.eml.error) || (A.src === 'upload' && A.file) || (A.src === 'email' && A.emailNoteId) || (A.src === 'link' && (A.link || '').trim());
     if(!hasEv && !A.declared){ toast('Add the evidence, or tick “No evidence yet” to save the record without charges.'); return; }
     var existingRecs = [];
     targets.forEach(function(t){ termsAccepts.forEach(function(x){ if((t.debtor_id && x.debtor_id === t.debtor_id) || (t.group_id && x.group_id === t.group_id)) existingRecs.push(x); }); });
@@ -1302,10 +1417,11 @@
     if(ins.error){ b.disabled = false; toast('Could not save: ' + ins.error.message); return; }
     if(evr.row){
       var evRows = (ins.data || []).map(function(a){ return Object.assign({ org_id: currentOrg.id, acceptance_id: a.id }, evr.row); });
-      var ei = await sb.from('terms_evidence').insert(evRows);
+      var ei = await sb.from('terms_evidence').insert(evRows).select('id, storage_path');
       if(ei.error){ b.disabled = false; toast('Saved the record, but the evidence couldn’t be attached: ' + ei.error.message); await refreshAfterAcceptance(); return; }
     }
     b.disabled = false; acceptDraft = null; await refreshAfterAcceptance();
+    if(evr.row && ei && ei.data) await checkEvidenceWithAi(ei.data);
     toast(evr.row ? 'Recorded with evidence. Interest and fees under “' + d.title + '” now apply to ' + (A.scope === 'group' ? 'that group' : targets.length + ' customer' + (targets.length === 1 ? '' : 's')) + (termsUsable(d) ? '' : ', once you confirm what the terms allow') + '.'
       : 'Recorded without evidence. No interest or fees until you add evidence.');
   });

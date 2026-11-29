@@ -50,6 +50,7 @@ Do these first. Each one speeds up everything after it.
 | I2 | QuickBooks connection (OAuth, invoices, post charges) | L | Yes | **Owner:** create an Intuit developer app. |
 | I3 | Outlook add-in using Azure OpenAI in DebtJet's own Azure account | L | Yes | **Owner:** Azure account. |
 | I4 | Deploy the Gmail summariser and install the add-on, then test with the demo emails | S | Yes | **Owner:** run the steps in `google/README.md` (an agent can guide you). |
+| I6 | Gmail add-on: "Record as terms acceptance" button (Gemini reads the email in Google, sends DebtJet only the date, sender, subject, a reviewed summary and the signed attachment) | M | After I4 | Saves downloading the .eml by hand. |
 | I5 | AI in the debtor portal (answers from the business's records only, with human approval) | M | Later | |
 
 ## Before taking customers (people, not agents)
@@ -62,6 +63,7 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [ ] **Confirm the TAS minor civil claim limit** with the Hobart registry ($15,000 under SR 2023/77 vs $5,000 on the court's page).
 
 ## Recently done
+- 29 Nov 2026 (night): acceptance evidence from an email file (.eml): the browser keeps only date, sender, subject and the signed attachment (email text never stored); DebtJet AI (`review-evidence`) checks the signed document (signed, by whom, when, right terms and customer) and compares dates with the acceptance and the email (run55). Migration `20261129140000_evidence_email_and_ai_check.sql`. Demo thread "[DEMO] Terms of Trade - signed copy" in the accounts inbox.
 - 29 Nov 2026 (evening): case history hidden until "Show" (remembers while you work); repeats in a row, such as portal views, show once with ×N and the date range (run54).
 - 29 Nov 2026 (later): case page: no highlight or status menu, lighter total row, escalation pipeline removed, Debt Recovery button in the header; Payments (typed amount, method, reference, spread oldest first or to one invoice, remove with Undo, Xero invoices point to Xero, paid in full when cleared); Notes and contact log (any channel, who, when, promise fields, file up to 10 MB in private storage, edit, remove with Undo, search and filter). Migration `20261129120000_case_notes_and_payments.sql`.
 - 29 Nov 2026: case summary reworked (charges, approval note, colour-coded lateness); case statuses follow the journey (13 statuses in 4 groups, change from the case summary, statements and letters move a case forward on their own); demo data reset to one QLD client.
