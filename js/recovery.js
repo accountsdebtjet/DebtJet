@@ -349,7 +349,7 @@
   function renderRecoveryCaseOptions(){
     var sel = document.getElementById('recCaseSelect'); if(!sel) return;
     var withFile = {}; recMatters.forEach(function(m){ withFile[m.case_id] = m; });
-    var list = cases.filter(function(c){ return c.status !== 'resolved' || withFile[c.id]; });
+    var list = cases.filter(function(c){ return !caseDone(c.status) || withFile[c.id]; });
     if(!recState.caseId || !list.some(function(c){ return c.id === recState.caseId; })) recState.caseId = (recMatters[0] && list.some(function(c){ return c.id === recMatters[0].case_id; })) ? recMatters[0].case_id : (list[0] ? list[0].id : null);
     sel.innerHTML = list.length ? list.map(function(c){
       var m = withFile[c.id];
@@ -1040,7 +1040,7 @@
     var q = recCaseSearch.trim().toLowerCase();
     var rows = cases.filter(function(c){
       if(recCaseFilter === 'files') return !!withFile[c.id];
-      if(recCaseFilter === 'open') return c.status !== 'resolved' || !!withFile[c.id];
+      if(recCaseFilter === 'open') return !caseDone(c.status) || !!withFile[c.id];
       return true;
     }).filter(function(c){
       return !q || String(c.debtor.name || '').toLowerCase().indexOf(q) >= 0 || c.invoices.some(function(i){ return String(i.invoice_number || '').toLowerCase().indexOf(q) >= 0; });
@@ -1210,7 +1210,7 @@
           debtorId = insD.data.id;
         }
         var caseId;
-        var existingCase = await sb.from('cases').select('id').eq('org_id', currentOrg.id).eq('debtor_id', debtorId).neq('status','resolved').limit(1).maybeSingle();
+        var existingCase = await sb.from('cases').select('id').eq('org_id', currentOrg.id).eq('debtor_id', debtorId).not('status','in','(resolved,closed)').limit(1).maybeSingle();
         if(existingCase.data){ caseId = existingCase.data.id; }
         else {
           var insC = await sb.from('cases').insert({ org_id: currentOrg.id, debtor_id: debtorId, status: 'new', interest_rate: 0.10 }).select('id').single();

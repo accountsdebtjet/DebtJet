@@ -34,7 +34,31 @@ async def main():
         check(abs(big - sum(money(x) for x in owing)) < 0.02, 'Total equals the sum of invoice rows', big)
         ctot = await pg.evaluate("cases.find(c=>c.id===%r).total" % cid)
         check(abs(big - ctot) < 0.02, 'Case total (lists, letters) includes fees too', [big, ctot])
+        # Header: parts shown only when there are charges; the terms behind them are named.
+        check(await pg.locator('.cs-parts').count() == 1 and 'Interest' in await pg.inner_text('.cs-parts'), 'Breakdown shows invoices, interest and fees')
+        check('Charges under' in await pg.inner_text('.cs-basis'), 'Names the terms the charges come from')
+        # Status menu: grouped, set to the case's status, with a hint.
+        groups = await pg.eval_on_selector_all('#csStatus optgroup', 'els=>els.map(e=>e.label)')
+        check(groups == ['Active','Customer responded','Recovery','Finished'], 'Status menu is grouped by stage', groups)
+        cur = await pg.evaluate("cases.find(c=>c.id===%r).status" % cid)
+        check(await pg.eval_on_selector('#csStatus', 'e=>e.value') == cur, 'Status menu shows the current status')
+        check(len((await pg.inner_text('#csStatusHint')).strip()) > 0, 'Status has a plain-English hint')
         await pg.screenshot(path=os.path.join(OUT,'run52_auto.png'), full_page=False, clip={'x':0,'y':0,'width':1400,'height':1000})
+        await pg.select_option('#csStatus', 'promise_to_pay'); await pg.wait_for_timeout(800)
+        w = await pg.evaluate("window.__writes.filter(x=>x.table==='cases'&&x.op==='update').map(x=>x.payload.status)")
+        check('promise_to_pay' in w, 'Choosing a status saves it', w)
+        ev = await pg.evaluate("window.__writes.filter(x=>x.table==='case_events'&&x.payload.event_type==='status_changed').length")
+        check(ev >= 1, 'Status change is recorded in the case history')
+        # Moving forward on its own: never over a status set by a response.
+        adv = await pg.evaluate("(async()=>{ const c=cases.find(c=>c.id===%r); c.status='promise_to_pay'; const a=await caseAdvance(c.id,'letter_sent'); c.status='new'; const b=await caseAdvance(c.id,'statement_sent'); const d=await caseAdvance(c.id,'reminder_sent'); return [a,b,d,c.status]; })()" % cid)
+        check(adv == [False, True, False, 'statement_sent'], 'Auto status only moves forward through the Active steps', adv)
+        # No terms: says so plainly, with a way to add them.
+        await pg.evaluate("window.__keepAcc = termsAccepts.slice(); termsAccepts.length = 0; openCase(%r)" % cid); await pg.wait_for_timeout(700)
+        bt = await pg.inner_text('.cs-basis')
+        check('No interest or fees' in bt and await pg.locator('[data-cs-terms]').count() == 1, 'No terms: explains and offers Add terms', bt)
+        check(await pg.locator('.cs-parts').count() == 0, 'No breakdown line when it would just repeat the total')
+        await pg.locator('.case-sum .cs-top').screenshot(path=os.path.join(OUT,'run52_noterms.png'))
+        await pg.evaluate("termsAccepts.push.apply(termsAccepts, window.__keepAcc)")
         # Approve-first mode: charges show as waiting and are left out of the total.
         await pg.evaluate("orgCharges.apply_mode='manual'; openCase(%r)" % cid); await pg.wait_for_timeout(800)
         check(await pg.locator('.case-sum .cs-note').count() == 1, 'Waiting-for-approval note shows')

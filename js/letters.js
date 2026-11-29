@@ -659,6 +659,8 @@
       snapshot: { html: html, ref: m.ref, totals: m.totals, template_name: ldTpl.name, ai: ldAi } });
     if(r.error){ toast('Could not record the letter: ' + r.error.message); return; }
     await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'letter_sent', title: (ldTpl.name || 'Letter') + ' sent' + (ldAi ? ' (AI-drafted)' : ''), body: 'Ref ' + m.ref + ' · ' + money(m.totals.total) + ' · via ' + sendVia, created_by: session.user.id });
+    var stTo = { reminder: 'reminder_sent', second_reminder: 'reminder_sent', first_demand: 'letter_sent', final_demand: 'final_demand_sent', pre_legal: 'final_demand_sent' }[ldTpl.stage];
+    if(stTo && await caseAdvance(c.id, stTo, (ldTpl.name || 'Letter') + ' recorded as sent.')) renderCasesTable(currentCaseFilter || 'all');
     toast('Recorded “' + ldTpl.name + '” as sent to ' + c.debtor.name + '.');
     ldLastLetter[c.id] = new Date().toISOString();
     await loadChargeContext(); refreshSentLetters();

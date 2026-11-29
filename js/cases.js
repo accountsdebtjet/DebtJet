@@ -11,7 +11,7 @@
       '<div class="kpi"><div class="label">Total outstanding</div><div class="value">'+money(totalOutstanding)+'</div><div class="delta">Across '+cases.length+' open cases</div></div>'+
       '<div class="kpi"><div class="label">Accrued interest</div><div class="value">'+money(totalInterest)+'</div><div class="delta">Charged under your Interest &amp; Fees rules</div></div>'+
       '<div class="kpi"><div class="label">Letter templates</div><div class="value">'+letterTemplates.length+'</div><div class="delta">reminder / first / final</div></div>'+
-      '<div class="kpi"><div class="label">In recovery / tribunal</div><div class="value">'+cases.filter(function(c){return c.status==='debt_recovery'||c.status==='tribunal'||c.status==='escalated';}).length+'</div><div class="delta">'+cases.filter(function(c){return c.status==='tribunal';}).length+' at tribunal</div></div>';
+      '<div class="kpi"><div class="label">In recovery / tribunal</div><div class="value">'+cases.filter(function(c){return statusGroup(c.status)==='recovery';}).length+'</div><div class="delta">'+cases.filter(function(c){return c.status==='tribunal';}).length+' at tribunal</div></div>';
 
     var buckets = [
       {label:'0–30 days', cls:'b1', min:0, max:30},
@@ -36,8 +36,8 @@
   }
 
   /* ---------- cases list ---------- */
-  document.getElementById('caseFilters').innerHTML = ['all','new','letter_sent','awaiting_response','payment_plan','debt_recovery','tribunal'].map(function(f,i){
-    return '<button class="chip'+(i===0?' active':'')+'" data-filter="'+f+'">'+(f==='all'?'All':STATUS_LABEL[f])+'</button>';
+  document.getElementById('caseFilters').innerHTML = [{key:'all',label:'All open'}].concat(STATUS_GROUPS).map(function(g,i){
+    return '<button class="chip'+(i===0?' active':'')+'" data-filter="'+g.key+'">'+escapeHtml(g.label)+'</button>';
   }).join('');
   document.getElementById('caseFilters').addEventListener('click', function(e){
     var btn = e.target.closest('.chip'); if(!btn) return;
@@ -48,7 +48,7 @@
   });
 
   function renderCasesTable(filter){
-    var rows = cases.filter(function(c){ return filter==='all' || c.status===filter; });
+    var rows = cases.filter(function(c){ return filter==='all' ? !caseDone(c.status) : statusGroup(c.status)===filter; });
     document.getElementById('casesBody').innerHTML = rows.length ? rows.map(function(c){
       return '<tr class="clickable" data-case="'+c.id+'"><td class="name-cell">'+escapeHtml(c.debtor.name)+' '+nameCheckBadge(c.debtor, true)+'<div class="sub">'+escapeHtml(c.invoiceNumber)+' · ABN '+escapeHtml(c.debtor.abn ? fmtAbn(c.debtor.abn) : '—')+(c.debtor.legal_name && c.debtor.name_check !== 'match' ? ' · '+escapeHtml(c.debtor.legal_name) : '')+'</div></td>'+
         '<td class="num">'+money(c.total)+'</td><td>'+c.daysOverdue+' days</td><td>'+pill(c.status)+'</td><td><button class="btn sm ghost">Open →</button></td></tr>';
@@ -331,11 +331,11 @@
   }
 
   /* ---------- case detail ---------- */
-  var EVENT_TONE = { escalated:'crit', no_response:'warn', letter_sent:'warn', payment_plan_accepted:'ok', invoice_issued:'ok', invoice_due:'ok', reminder_sent:'ok', portal_viewed:'ok', note_added:'ok', payment_logged:'ok', debt_recovery_started:'warn', tribunal_referred:'crit', resolved:'ok' };
+  var EVENT_TONE = { escalated:'crit', no_response:'warn', letter_sent:'warn', payment_plan_accepted:'ok', invoice_issued:'ok', invoice_due:'ok', reminder_sent:'ok', portal_viewed:'ok', note_added:'ok', payment_logged:'ok', debt_recovery_started:'warn', tribunal_referred:'crit', resolved:'ok', status_changed:'ok' };
 
   // Case summary, ledger style: what's owed, how it's made up, and each invoice's state.
   // One highlight only (the total). Lateness uses tone, not the highlighter.
-  function caseSummaryHtml(c){
+  function caseSummaryHtml(c, events){
     var did = c.debtor && c.debtor.id;
     var rows = (c.invoices || []).slice().sort(function(a, b){ return String(a.due_date || '').localeCompare(String(b.due_date || '')); }).map(function(i){
       var ch = invoiceCharges({ id: i.id, case_id: c.id, debtor_id: did, issued_date: i.issued_date, due_date: i.due_date, balance: i.outstanding });
@@ -364,16 +364,34 @@
       if(r.ch.state === 'waiting') return '<span class="cs-muted">' + escapeHtml(r.ch.label) + '</span>';
       return '<span class="cs-muted">—</span>';
     };
-    var terms = did ? resolveTerms(did, null) : { ok: false, label: 'No terms on file' };
-    var breakdown = [money(principal) + ' in invoices'];
-    if(interest) breakdown.push(money(interest) + ' interest');
-    if(fees) breakdown.push(money(fees) + ' fees');
-    var basis = terms.ok ? (terms.cfg.interest_enabled ? r2(terms.cfg.rate_pa * 100) + '% a year under ' + escapeHtml(terms.doc.title) : 'Under ' + escapeHtml(terms.doc.title)) : 'No interest or fees: ' + escapeHtml(String(terms.label || '').toLowerCase());
+    var terms = did ? resolveTerms(did, null) : { ok: false, code: 'no_terms' };
+    var basis;
+    if(terms.ok){
+      var cfg = terms.cfg, bits = [];
+      if(cfg.interest_enabled && cfg.rate_pa) bits.push('interest at ' + r2(cfg.rate_pa * 100) + '% a year ' + (START_LABEL[cfg.interest_start] || '').toLowerCase());
+      if((cfg.fees || []).length) bits.push((cfg.fees.length === 1 ? 'one fee' : cfg.fees.length + ' fees'));
+      basis = '<span class="cs-basis-ok">Charges under ' + escapeHtml(terms.doc.title) + '</span>' + (bits.length ? ': ' + escapeHtml(bits.join(' and ')) : '') + (terms.acc && terms.acc.accepted_on ? ' · accepted ' + fmt(terms.acc.accepted_on) : '');
+    } else {
+      var why = terms.code === 'no_evidence' ? 'Terms are recorded for this customer, but without evidence of acceptance.'
+        : terms.code === 'unconfirmed' ? 'What this customer’s terms allow hasn’t been confirmed yet.'
+        : 'This customer has no accepted terms on file.';
+      basis = '<span class="cs-basis-off">No interest or fees.</span> ' + why + ' <button type="button" class="linkish" data-cs-terms>' + (terms.code === 'no_terms' ? 'Add terms' : 'Check terms') + '</button>';
+    }
+    var lastAt = null;
+    (events || []).forEach(function(e){ if(['status_changed','letter_sent','debt_recovery_started','tribunal_referred','resolved','recovery_file_started'].indexOf(e.event_type) >= 0 && (!lastAt || e.occurred_at > lastAt)) lastAt = e.occurred_at; });
+    lastAt = lastAt || c.openedAt;
+    var grp = statusGroup(c.status);
+    var opts = STATUS_GROUPS.map(function(g){ return '<optgroup label="' + escapeHtml(g.label) + '">' + g.items.map(function(k){ return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + escapeHtml(STATUS_LABEL[k]) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+    if(!STATUS_HINT[c.status]) opts = '<option value="' + escapeHtml(c.status) + '" selected>' + escapeHtml(STATUS_LABEL[c.status] || c.status) + ' (old)</option>' + opts;
     return '<section class="case-sum">'
-      + '<div class="cs-top"><div><div class="cs-k">Owing</div><div class="cs-big"><span class="hl">' + money(total) + '</span></div>'
-      + '<div class="cs-break">' + breakdown.join(' + ') + '</div>'
-      + '<div class="cs-break">' + basis + '</div></div>'
-      + '<div class="cs-status"><div class="cs-k">Status</div>' + pill(c.status) + '</div></div>'
+      + '<div class="cs-top">'
+        + '<div class="cs-owing"><div class="cs-k">Total owing</div><div class="cs-big"><span class="hl">' + money(total) + '</span></div>'
+          + (interest || fees ? '<div class="cs-parts"><span>Invoices <b>' + money(principal) + '</b></span>' + (interest ? '<span>Interest <b>' + money(interest) + '</b></span>' : '') + (fees ? '<span>Fees <b>' + money(fees) + '</b></span>' : '') + '</div>' : '')
+          + '<div class="cs-basis">' + basis + '</div></div>'
+        + '<div class="cs-status st-' + grp + '"><label class="cs-k" for="csStatus">Status</label>'
+          + '<select id="csStatus" class="cs-st-sel" aria-describedby="csStatusHint">' + opts + '</select>'
+          + '<div class="cs-st-hint" id="csStatusHint">' + escapeHtml(STATUS_HINT[c.status] || '') + (lastAt ? (STATUS_HINT[c.status] ? ' · ' : '') + 'since ' + fmt(lastAt) : '') + '</div></div>'
+      + '</div>'
       + '<div class="cs-facts">'
         + '<div><span class="cs-k">Overdue</span><b>' + (over.length ? money(r2(over.reduce(function(s, r){ return s + r.i.outstanding; }, 0))) : '—') + '</b><em>' + (over.length ? plural(over.length, 'invoice') + ', oldest ' + plural(oldest, 'day') : 'Nothing overdue') + '</em></div>'
         + '<div><span class="cs-k">Not due yet</span><b>' + (soon.length ? money(r2(soon.reduce(function(s, r){ return s + r.i.outstanding; }, 0))) : '—') + '</b><em>' + plural(soon.length, 'invoice') + '</em></div>'
@@ -392,7 +410,7 @@
     }).join('')+'</div>';
   }
   function renderPipelineActions(c){
-    if(c.status === 'resolved') return '<div class="empty-note" style="margin-top:10px;">This case is resolved.</div>';
+    if(caseDone(c.status)) return '<div class="empty-note" style="margin-top:10px;">This case is finished (' + escapeHtml(STATUS_LABEL[c.status]) + ').</div>';
     var html = '<div class="action-row" style="margin-top:10px;align-items:center;">';
     if(c.status === 'tribunal'){
       html += '<div class="info-box" style="margin:0;"><div class="k">Referred to</div><div class="v small">'+escapeHtml(c.tribunalBody||'—')+'</div></div>'
@@ -403,7 +421,7 @@
     } else {
       html += '<button class="btn primary" id="toDebtRecoveryBtn">Move to Debt Recovery</button>';
     }
-    html += '<button class="btn" id="markResolvedBtn">Mark resolved</button></div>';
+    html += '<button class="btn" id="markResolvedBtn">Mark paid in full</button></div>';
     return html;
   }
 
@@ -419,7 +437,7 @@
       +'<div class="detail-head"><div><h2>'+escapeHtml(c.debtor.name)+' '+nameCheckBadge(c.debtor, true)+'</h2><div class="meta">'+(c.debtor.legal_name ? escapeHtml(c.debtor.legal_name)+' · ' : '')+'ABN '+escapeHtml(c.debtor.abn ? fmtAbn(c.debtor.abn) : '—')+'</div></div>'
         +'<div class="action-row"><button class="btn primary" data-goto="letters" data-preselect="'+c.id+'">Send letter of demand</button></div></div>'
       +'<div id="contactCard" style="margin-bottom:16px;"></div>'
-      + caseSummaryHtml(c)
+      + caseSummaryHtml(c, events)
       +'<div class="card" style="margin-bottom:16px;"><div class="card-head"><h3>Escalation pipeline</h3></div><div class="card-body">'
         +renderPipeline(c) + renderPipelineActions(c)
       +'</div></div>'
@@ -453,6 +471,19 @@
     await loadDebtorContacts(c.debtor.id);
     renderContactCard(c); wireContactCard(c);
     document.getElementById('backToCases').addEventListener('click', function(){ showView('cases'); setActiveNav('cases'); });
+    var stSel = document.getElementById('csStatus');
+    if(stSel) stSel.addEventListener('change', async function(){
+      var to = stSel.value, from = c.status; if(to === from) return;
+      var patch = { status: to }; if(caseDone(to)) patch.resolved_at = new Date().toISOString(); else if(caseDone(from)) patch.resolved_at = null;
+      stSel.disabled = true;
+      var r = await sb.from('cases').update(patch).eq('id', c.id);
+      if(r.error){ stSel.disabled = false; stSel.value = from; toast('Could not change the status: ' + r.error.message); return; }
+      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'status_changed', title: 'Status: ' + STATUS_LABEL[to], body: 'Changed from ' + (STATUS_LABEL[from] || from) + '.', created_by: session.user.id });
+      toast('Status changed to ' + STATUS_LABEL[to] + '.');
+      await loadCases(); openCase(c.id); renderDashboard(); renderCasesTable(currentCaseFilter || 'all');
+    });
+    var termsBtn = document.getElementById('detailView').querySelector('[data-cs-terms]');
+    if(termsBtn) termsBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('terms'); });
     var reviewBtn = document.getElementById('detailView').querySelector('[data-cs-review]');
     if(reviewBtn) reviewBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('invoices'); });
     var gotoBtn = document.getElementById('detailView').querySelector('[data-goto]');
@@ -492,8 +523,8 @@
     if(markRes) markRes.addEventListener('click', async function(){
       var r = await sb.from('cases').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', c.id);
       if(r.error){ toast('Could not update case: ' + r.error.message); return; }
-      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'resolved', title: 'Case resolved', body: 'Marked resolved.', created_by: session.user.id });
-      toast('Case marked resolved.');
+      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'resolved', title: 'Status: Paid in full', body: 'Marked paid in full.', created_by: session.user.id });
+      toast('Case marked paid in full.');
       await loadCases(); openCase(c.id); renderDashboard(); renderCasesTable(currentCaseFilter);
     });
   }

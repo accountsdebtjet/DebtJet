@@ -158,6 +158,9 @@
     var r = await sb.from('statements').update({ status: 'sent', sent_at: f.sent_at, sent_via: f.sent_via, sent_to: f.sent_to || null }).eq('id', id);
     if(r.error){ toast('Could not mark it sent: ' + r.error.message); return false; }
     acctSentFormId = null;
+    var sr = await sb.from('statements').select('debtor_ids').eq('id', id).maybeSingle();
+    var dids = (sr.data && sr.data.debtor_ids) || [];
+    for(var k = 0; k < cases.length; k++){ if(dids.indexOf(cases[k].debtor.id) >= 0) await caseAdvance(cases[k].id, 'statement_sent', 'Account statement marked as sent.'); }
     toast('Marked as sent' + (f.sent_via ? ' (' + (SENT_VIA[f.sent_via] || f.sent_via).toLowerCase() + ')' : '') + '.');
     if(histState.stmt){ histState.stmt.key = null; histState.stmt.loadedKey = null; }
     await loadSavedStatements();

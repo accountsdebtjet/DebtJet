@@ -47,11 +47,11 @@
     var LETTER_RANK = { reminder: 1, second_reminder: 1.5, first_demand: 2, final_demand: 3, pre_legal: 4 };
     Object.keys(dmap).forEach(function(k){ dmap[k].stage = null; dmap[k].stageAt = null; dmap[k].caseStatus = null; });
     (cs.data || []).forEach(function(c){
-      var d = dmap[c.debtor_id]; if(!d || c.status === 'resolved') return;
+      var d = dmap[c.debtor_id]; if(!d || caseDone(c.status)) return;
       if(['debt_recovery','tribunal','payment_plan'].indexOf(c.status) >= 0) d.caseStatus = c.status;
     });
     (lt.data || []).forEach(function(l){
-      var c = caseById[l.case_id]; if(!c || c.status === 'resolved') return;
+      var c = caseById[l.case_id]; if(!c || caseDone(c.status)) return;
       var d = dmap[c.debtor_id]; if(!d || !LETTER_RANK[l.type]) return;
       if(!d.stage || LETTER_RANK[l.type] > LETTER_RANK[d.stage] || (l.type === d.stage && l.sent_at > d.stageAt)){ d.stage = l.type; d.stageAt = l.sent_at; }
     });

@@ -10,7 +10,34 @@
   var session = null, currentOrg = null, cases = [], letterTemplates = [];
   var stmtInvoices = [], stmtDebtors = [], stmtSelectedDebtors = {}, stmtInvoiceOverride = {}, savedStatements = [], integrationRows = [], xeroConnected = false, stmtShowAll = false, stmtShowMode = 'none', stmtGroups = [], stmtGroupsOf = {}, stmtNotesByInvoice = {}, stmtFilter = 'open', stmtSearch = '';
   var orgPayment = null, orgCharges = null, paymentChanges = [], stmtTemplates = [], stmtTplKey = null, stmtTplSettings = null, stmtTplDirty = false, stmtLineNotes = {}, stmtPayLinks = {}, stmtPayLinksAsked = {}, lastLineNoteKey = '';
-  var STATUS_LABEL = {new:'New',letter_sent:'Letter sent',awaiting_response:'Awaiting response',payment_plan:'Payment plan',escalated:'Escalated',debt_recovery:'Debt recovery',tribunal:'Tribunal',resolved:'Resolved'};
+  // Case statuses follow the case journey. Keys are stored in cases.status; awaiting_response and escalated are retired (old rows only).
+  var STATUS_LABEL = {new:'Overdue',reminder_sent:'Reminder sent',statement_sent:'Statement sent',letter_sent:'Letter of demand sent',final_demand_sent:'Final demand sent',
+    promise_to_pay:'Promise to pay',payment_plan:'Payment plan',disputed:'Disputed',on_hold:'On hold',
+    debt_recovery:'Debt recovery',tribunal:'Lodged with tribunal/court',resolved:'Paid in full',closed:'Closed / written off',
+    awaiting_response:'Awaiting response',escalated:'Escalated'};
+  var STATUS_GROUPS = [
+    { key:'active', label:'Active', items:['new','reminder_sent','statement_sent','letter_sent','final_demand_sent'] },
+    { key:'responded', label:'Customer responded', items:['promise_to_pay','payment_plan','disputed','on_hold'] },
+    { key:'recovery', label:'Recovery', items:['debt_recovery','tribunal'] },
+    { key:'finished', label:'Finished', items:['resolved','closed'] }
+  ];
+  var STATUS_HINT = {new:'Not contacted yet',reminder_sent:'A reminder has gone out',statement_sent:'An account statement has gone out',letter_sent:'First letter of demand sent',final_demand_sent:'Final letter of demand sent',
+    promise_to_pay:'The customer said they will pay',payment_plan:'Paying by instalments',disputed:'The customer disputes some or all of it',on_hold:'Paused for now',
+    debt_recovery:'Preparing a tribunal or court claim',tribunal:'Claim lodged',resolved:'Everything has been paid',closed:'No further action'};
+  function statusGroup(s){ for(var i = 0; i < STATUS_GROUPS.length; i++) if(STATUS_GROUPS[i].items.indexOf(s) >= 0) return STATUS_GROUPS[i].key; return s === 'escalated' ? 'recovery' : 'active'; }
+  function caseDone(s){ return s === 'resolved' || s === 'closed'; }
+  // Moving a case forward on its own (statement or letter sent): only from an earlier "Active" step, never over a status set by a response, recovery or finish.
+  var STATUS_AUTO_ORDER = ['new','reminder_sent','statement_sent','awaiting_response','letter_sent','final_demand_sent'];
+  async function caseAdvance(caseId, to, why){
+    var c = (typeof cases !== 'undefined' ? cases : []).filter(function(x){ return x.id === caseId; })[0];
+    if(!c) return false;
+    var from = STATUS_AUTO_ORDER.indexOf(c.status), target = STATUS_AUTO_ORDER.indexOf(to);
+    if(from < 0 || target <= from) return false;
+    var r = await sb.from('cases').update({ status: to }).eq('id', caseId);
+    if(r.error) return false;
+    await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: caseId, event_type: 'status_changed', title: 'Status: ' + STATUS_LABEL[to], body: why || null, created_by: session.user.id });
+    c.status = to; return true;
+  }
   var NOTE_CATEGORY_LABEL = {promise_to_pay:'Promise to pay',dispute:'Dispute raised',payment_plan_request:'Payment plan request',payment_made:'Says payment made',hardship:'Hardship',reminder_ack:'Acknowledged reminder',contact_change:'Contact details changed',other:'Note'};
   var NOTE_TONE = {dispute:'crit',hardship:'warn',payment_made:'warn',promise_to_pay:'ok',payment_plan_request:'ok'};
   function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -18,12 +45,11 @@
   var TRIBUNAL_OPTIONS = ['VCAT (Victoria)','QCAT (Queensland)','NCAT (New South Wales)','SAT (Western Australia)','SACAT (South Australia)','TASCAT (Tasmania)','ACAT (ACT)','NTCAT (Northern Territory)','Magistrates/Local Court','Other'];
   var currentCaseFilter = 'all';
   function pipelineIndex(status){
-    if(status==='new') return 0;
-    if(status==='letter_sent'||status==='awaiting_response'||status==='payment_plan') return 1;
-    if(status==='debt_recovery'||status==='escalated') return 2;
     if(status==='tribunal') return 3;
-    if(status==='resolved') return 4;
-    return 0;
+    if(status==='debt_recovery'||status==='escalated') return 2;
+    if(caseDone(status)) return 4;
+    if(['new','reminder_sent','statement_sent'].indexOf(status) >= 0) return 0;
+    return 1;
   }
 
   function money(n){ n = Number(n)||0; return '$'+n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -161,7 +187,7 @@
       var interest = Math.round(open.reduce(function(s,i){ return s + i.interest; }, 0) * 100) / 100;
       var fees = Math.round(open.reduce(function(s,i){ return s + i.fees; }, 0) * 100) / 100;
       return {
-        id: c.id, status: c.status, interestRate: rateForDebtor(c.debtor_id), tribunalBody: c.tribunal_body,
+        id: c.id, status: c.status, openedAt: c.opened_at, interestRate: rateForDebtor(c.debtor_id), tribunalBody: c.tribunal_body,
         debtor: c.debtors || {}, invoices: open,
         invoiceNumber: open[0] ? open[0].invoice_number : '—',
         dueDate: open[0] ? open[0].due_date : null,

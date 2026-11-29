@@ -27,7 +27,7 @@
     var cur = document.getElementById('letterCaseSelect').value, q = ldCaseSearch.trim().toLowerCase();
     var rows = cases.filter(function(c){
       if(ldCaseFilter === 'all') return true;
-      if(c.status === 'resolved') return false;
+      if(caseDone(c.status)) return false;
       return ldCaseFilter === 'no_letter' ? !ldLastLetter[c.id] : true;
     }).filter(function(c){
       return !q || String(c.debtor.name || '').toLowerCase().indexOf(q) >= 0 || c.invoices.some(function(i){ return String(i.invoice_number || '').toLowerCase().indexOf(q) >= 0; });
