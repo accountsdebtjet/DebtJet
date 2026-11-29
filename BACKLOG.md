@@ -62,6 +62,7 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [ ] **Confirm the TAS minor civil claim limit** with the Hobart registry ($15,000 under SR 2023/77 vs $5,000 on the court's page).
 
 ## Recently done
+- 29 Nov 2026 (evening): case history hidden until "Show" (remembers while you work); repeats in a row, such as portal views, show once with ×N and the date range (run54).
 - 29 Nov 2026 (later): case page: no highlight or status menu, lighter total row, escalation pipeline removed, Debt Recovery button in the header; Payments (typed amount, method, reference, spread oldest first or to one invoice, remove with Undo, Xero invoices point to Xero, paid in full when cleared); Notes and contact log (any channel, who, when, promise fields, file up to 10 MB in private storage, edit, remove with Undo, search and filter). Migration `20261129120000_case_notes_and_payments.sql`.
 - 29 Nov 2026: case summary reworked (charges, approval note, colour-coded lateness); case statuses follow the journey (13 statuses in 4 groups, change from the case summary, statements and letters move a case forward on their own); demo data reset to one QLD client.
 - 28 Nov 2026: Accounts tab (contacts and history merged), statement sent status with auto-detect, Quick find, compact contact rows, bank warning moved to an insert clause.

@@ -393,6 +393,28 @@
       + rows.map(function(r){ var i = r.i; return '<tr><td>' + escapeHtml(i.invoice_number || '—') + '</td><td class="cs-sm-hide">' + (i.due_date ? fmt(i.due_date) : '—') + '</td><td>' + ageTxt(i) + '</td><td class="num cs-sm-hide">' + money(i.outstanding) + '</td><td class="num cs-sm-hide">' + chTxt(r) + '</td><td class="num">' + money(r2(i.outstanding + r.applied)) + '</td></tr>'; }).join('')
       + '<tr class="tot"><td class="cs-tot-l">Total owing</td><td class="cs-sm-hide"></td><td></td><td class="num cs-sm-hide">' + money(principal) + '</td><td class="num cs-sm-hide">' + money(r2(interest + fees)) + '</td><td class="num"><span>' + money(total) + '</span></td></tr></tbody></table></div></section>';
   }
+  // Case history: hidden until asked for. Repeats in a row (same event and wording, e.g. portal views) show once with a count.
+  var caseHistoryOpen = false;
+  function groupCaseEvents(events){
+    var out = [];
+    (events || []).forEach(function(t){
+      var last = out[out.length - 1];
+      if(last && last.event_type === t.event_type && last.title === t.title && (last.body || '') === (t.body || '')){ last.count++; last.lastAt = t.occurred_at; return; }
+      out.push(Object.assign({}, t, { count: 1, firstAt: t.occurred_at, lastAt: t.occurred_at }));
+    });
+    return out;
+  }
+  function caseHistoryHtml(events){
+    var g = groupCaseEvents(events);
+    var when = function(t){ var a = fmt(t.firstAt), b = fmt(t.lastAt); return t.count > 1 && a !== b ? a + ' – ' + b : a; };
+    return '<details class="case-hist" id="caseHistory"' + (caseHistoryOpen ? ' open' : '') + '>'
+      + '<summary><h3>Case history</h3><span class="ch-count">' + (events.length ? events.length + ' event' + (events.length === 1 ? '' : 's') : 'No events yet') + '</span><span class="ch-toggle" aria-hidden="true"></span></summary>'
+      + '<div class="timeline">' + (g.length ? g.map(function(t){
+          return '<div class="tl-item"><div class="tl-dot ' + (EVENT_TONE[t.event_type] || 'ok') + '"></div><div class="tl-body"><b>' + escapeHtml(t.title) + '</b>'
+            + (t.count > 1 ? ' <span class="ch-times" title="' + t.count + ' times in a row">×' + t.count + '</span>' : '')
+            + (t.body ? '<p>' + escapeHtml(t.body) + '</p>' : '') + '<div class="tl-date">' + when(t) + '</div></div></div>';
+        }).join('') : '<div class="empty-note">No events yet.</div>') + '</div></details>';
+  }
   async function openCase(id){
     var c = cases.filter(function(x){return x.id===id;})[0];
     if(!c) return;
@@ -408,11 +430,7 @@
       + caseSummaryHtml(c, events)
       +'<div id="casePaymentsBox"></div>'
       +'<div id="caseNotesBox"></div>'
-      +'<div class="card" style="margin-top:22px;"><div class="card-head"><h3>Case history</h3></div><div class="card-body">'
-        +'<div class="timeline">'+(events.length ? events.map(function(t){
-          return '<div class="tl-item"><div class="tl-dot '+(EVENT_TONE[t.event_type]||'ok')+'"></div><div class="tl-body"><b>'+escapeHtml(t.title)+'</b><p>'+escapeHtml(t.body||'')+'</p><div class="tl-date">'+fmt(t.occurred_at)+'</div></div></div>';
-        }).join('') : '<div class="empty-note">No events yet.</div>')+'</div>'
-      +'</div></div>';
+      + caseHistoryHtml(events);
     document.getElementById('detailView').innerHTML = html;
     showView('detail');
     ccEditing = false; ccSearch = null;
@@ -425,6 +443,8 @@
     if(reviewBtn) reviewBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('invoices'); });
     var gotoBtn = document.getElementById('detailView').querySelector('[data-goto]');
     if(gotoBtn) gotoBtn.addEventListener('click', function(){ selectLetterCase(c.id); showView('letters'); setActiveNav('letters'); });
+    var hist = document.getElementById('caseHistory');
+    if(hist) hist.addEventListener('toggle', function(){ caseHistoryOpen = hist.open; });
     var openRec = document.getElementById('openRecoveryBtn');
     if(openRec) openRec.addEventListener('click', function(){ recState.caseId = c.id; showView('recovery'); setActiveNav('recovery'); });
     await caseLogLoad(c);
