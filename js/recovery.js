@@ -671,8 +671,8 @@
       claim: P2.s2 + (m ? P2.s3 + nxt('evidence', 'Next: Evidence') : P2.start),
       evidence: m ? P2.s4 + nxt('disputes', 'Next: Disputed facts') : needFile,
       disputes: renderDisputesCard(c, m) + nxt('lodge', 'Next: Lodge & serve'),
-      lodge: m ? P2.s5 + P2.s6 + nxt('outcome', 'Next: Outcome') : needFile,
-      outcome: m ? P2.s7 : needFile
+      lodge: m ? P2.s5 + P2.s6 + recProcHtml(R, m, ['lodge', 'serve', 'response', 'other']) + nxt('outcome', 'Next: Outcome') : needFile,
+      outcome: m ? P2.s7 + recProcHtml(R, m, ['response', 'hearing', 'decision', 'enforce', 'other']) : needFile
     }[tab];
     var showAssist = tab === 'claim' && m;
     root.innerHTML = '<div class="rec-shell"><div class="rec-main">'+html+'</div><aside class="rec-side">'+side+'</aside></div>';

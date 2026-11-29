@@ -18,6 +18,7 @@ The app is plain JavaScript with no build step. `index.html` loads these files *
 | `history.js` | History & correspondence panel, Account Statements tabs |
 | `settings.js` | Connect/import and PDF modals, Settings, colour picker, long descriptions |
 | `letters-tabs.js` | Letters of Demand tabs |
+| `rec-procedures.js` | Debt Recovery procedure library per forum: documents and what can happen next (▸ rows on Lodge & serve and Outcome) |
 | `recovery.js` | Debt Recovery (all states and territories) |
 | `main.js` | Start-up. Always last. |
 

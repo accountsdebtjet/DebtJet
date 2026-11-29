@@ -41,6 +41,16 @@ Do these first. Each one speeds up everything after it.
 | P12 | "One next step" header on every case (journey rail plus one primary action) | M | Yes | Builds on the new case statuses (29 Nov). |
 | P14 | Payments recorded in DebtJet go to Xero (applied to the invoice through Xero's Payments API, with a chosen bank account) | M | Yes | Today DebtJet blocks manual payments on Xero invoices and points to Xero, so nothing is counted twice. |
 | P15 | Per-invoice stage (which reminder or letter each invoice has had) on the case page, since one customer's invoices can be at different stages | M | Yes | Replaces the removed escalation pipeline. |
+| R1 | ✅ Procedure library: QLD (QCAT minor debt) | M | — | Done 29 Nov 2026. `js/rec-procedures.js`: 22 documents (QCAT forms 3, 6, 7, 9, 39, 42, 43, 55, 58, SEPA Form 1, and Magistrates Court enforcement forms 9, 46, 70, 71, 74–78) and 20 "what can happen next" events, as ▸ rows on Lodge & serve and Outcome (run56). |
+| R2 | Procedure library: VIC (VCAT civil claims and Magistrates' Court) | M | Yes | Same structure; one entry per forum code. Official sources only, with the date checked. |
+| R3 | Procedure library: NSW (Local Court small claims) | M | Yes | |
+| R4 | Procedure library: SA (Magistrates Court minor civil) | M | Yes | |
+| R5 | Procedure library: WA (Magistrates Court minor case) | M | Yes | |
+| R6 | Procedure library: TAS (Magistrates Court minor civil) | M | Yes | |
+| R7 | Procedure library: ACT (ACAT civil disputes) | M | Yes | |
+| R8 | Procedure library: NT (NTCAT small claims) | M | Yes | |
+| P16 | Claim from an account statement: for customers with many invoices, claim the statement balance as at its date, with the invoices as an attached schedule (claim, evidence pack, letters) | M | Yes | **Owner:** confirm the design first. |
+| P17 | Save space across the app: collapsible ▸ sections (statement invoice notes first, then long sections in Statements, Interest & Fees and the case page) | M | Yes | Owner asked 29 Nov 2026. |
 | P13 | `xero-sync`: treat "Closed / written off" cases like "Paid in full" when finding a contact's open case (it only skips `resolved` now) | S | Yes | Edge function redeploy. Low risk while Xero is disconnected. |
 
 ## P2 — Integrations
@@ -63,6 +73,7 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [ ] **Confirm the TAS minor civil claim limit** with the Hobart registry ($15,000 under SR 2023/77 vs $5,000 on the court's page).
 
 ## Recently done
+- 29 Nov 2026 (late): Debt Recovery procedure library, QLD first (R1).
 - 29 Nov 2026 (night): acceptance evidence from an email file (.eml): the browser keeps only date, sender, subject and the signed attachment (email text never stored); DebtJet AI (`review-evidence`) checks the signed document (signed, by whom, when, right terms and customer) and compares dates with the acceptance and the email (run55). Migration `20261129140000_evidence_email_and_ai_check.sql`. Demo thread "[DEMO] Terms of Trade - signed copy" in the accounts inbox.
 - 29 Nov 2026 (evening): case history hidden until "Show" (remembers while you work); repeats in a row, such as portal views, show once with ×N and the date range (run54).
 - 29 Nov 2026 (later): case page: no highlight or status menu, lighter total row, escalation pipeline removed, Debt Recovery button in the header; Payments (typed amount, method, reference, spread oldest first or to one invoice, remove with Undo, Xero invoices point to Xero, paid in full when cleared); Notes and contact log (any channel, who, when, promise fields, file up to 10 MB in private storage, edit, remove with Undo, search and filter). Migration `20261129120000_case_notes_and_payments.sql`.

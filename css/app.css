@@ -1414,3 +1414,38 @@
 .rec-dresp{min-height:110px;}
 /* Editors inside a .rec-f label block: normal weight, so Bold works and text isn't shown bold (fixes Details of the claim too) */
 .rec-f .rec-rich{font-weight:400;color:var(--text);}
+
+  /* Debt Recovery procedure library: collapsible rows */
+  .rp{border-top:var(--rule) solid var(--ink);margin-top:20px;padding-top:12px;}
+  .rp-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:6px;}
+  .rp-head b{font-size:15px;}
+  .rp-sub{font-size:12.5px;color:var(--text-muted);}
+  .rp-stage{margin:10px 0 4px;}
+  .rp-stage-h{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin:10px 0 2px;}
+  .rp-now{display:inline-block;margin-left:6px;padding:0 6px;border-radius:2px;background:var(--accent);color:#fff;letter-spacing:.04em;}
+  .rp details > summary,.rp-ev > summary{cursor:pointer;list-style:none;}
+  .rp details > summary::-webkit-details-marker{display:none;}
+  .rp-ev{border-bottom:1px solid var(--border);}
+  .rp-ev > summary,.rp-lib > summary,.rp-src > summary{position:relative;padding:8px 0 8px 18px;font-size:13.5px;}
+  .rp-ev > summary::before,.rp-lib > summary::before,.rp-src > summary::before,details.rp > summary::before{content:"";position:absolute;left:3px;top:13px;border:4.5px solid transparent;border-left:6px solid var(--text-muted);transition:transform .12s;}
+  .rp-ev[open] > summary::before,.rp-lib[open] > summary::before,.rp-src[open] > summary::before,details.rp[open] > summary::before{transform:rotate(90deg);transform-origin:3px 4.5px;}
+  .rp-ev > summary:hover{color:var(--accent);}
+  .rp-ev-body{padding:0 0 10px 18px;font-size:13px;}
+  .rp-ev-body p{margin:0 0 6px;}
+  .rp-steps{margin:0 0 6px;padding-left:18px;}
+  .rp-steps li{margin:2px 0;}
+  .rp-docs-in{list-style:none;margin:4px 0 0;padding:0;}
+  .rp-docs-in li{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:3px 0;border-top:1px dashed var(--border);}
+  .rp-docs-in a{color:var(--text);text-decoration:none;} .rp-docs-in a:hover{text-decoration:underline;}
+  .rp-by{font-size:11.5px;color:var(--text-muted);white-space:nowrap;}
+  .rp-lib{margin-top:10px;}
+  .rp-lib > summary{font-weight:600;}
+  .rp-body{padding:2px 0 8px 18px;}
+  .rp-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:4px;}
+  .rp-table td{padding:6px 8px 6px 0;border-bottom:1px solid var(--border);vertical-align:top;}
+  .rp-table a{color:var(--text);}
+  .rp-no{white-space:nowrap;font-weight:700;width:1%;}
+  .rp-src ul{margin:0;padding-left:18px;font-size:12.5px;}
+  details.rp{border-top:var(--rule) solid var(--ink);margin-top:20px;padding-top:6px;}
+  details.rp > summary{position:relative;padding:8px 0 8px 18px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;}
+  @media (max-width:640px){ .rp-docs-in li{flex-direction:column;gap:0;} .rp-table td.rp-by{display:none;} }
