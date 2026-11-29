@@ -377,20 +377,11 @@
         : 'This customer has no accepted terms on file.';
       basis = '<span class="cs-basis-off">No interest or fees.</span> ' + why + ' <button type="button" class="linkish" data-cs-terms>' + (terms.code === 'no_terms' ? 'Add terms' : 'Check terms') + '</button>';
     }
-    var lastAt = null;
-    (events || []).forEach(function(e){ if(['status_changed','letter_sent','debt_recovery_started','tribunal_referred','resolved','recovery_file_started'].indexOf(e.event_type) >= 0 && (!lastAt || e.occurred_at > lastAt)) lastAt = e.occurred_at; });
-    lastAt = lastAt || c.openedAt;
-    var grp = statusGroup(c.status);
-    var opts = STATUS_GROUPS.map(function(g){ return '<optgroup label="' + escapeHtml(g.label) + '">' + g.items.map(function(k){ return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + escapeHtml(STATUS_LABEL[k]) + '</option>'; }).join('') + '</optgroup>'; }).join('');
-    if(!STATUS_HINT[c.status]) opts = '<option value="' + escapeHtml(c.status) + '" selected>' + escapeHtml(STATUS_LABEL[c.status] || c.status) + ' (old)</option>' + opts;
     return '<section class="case-sum">'
       + '<div class="cs-top">'
-        + '<div class="cs-owing"><div class="cs-k">Total owing</div><div class="cs-big"><span class="hl">' + money(total) + '</span></div>'
+        + '<div class="cs-owing"><div class="cs-k">Total owing</div><div class="cs-big">' + money(total) + '</div>'
           + (interest || fees ? '<div class="cs-parts"><span>Invoices <b>' + money(principal) + '</b></span>' + (interest ? '<span>Interest <b>' + money(interest) + '</b></span>' : '') + (fees ? '<span>Fees <b>' + money(fees) + '</b></span>' : '') + '</div>' : '')
           + '<div class="cs-basis">' + basis + '</div></div>'
-        + '<div class="cs-status st-' + grp + '"><label class="cs-k" for="csStatus">Status</label>'
-          + '<select id="csStatus" class="cs-st-sel" aria-describedby="csStatusHint">' + opts + '</select>'
-          + '<div class="cs-st-hint" id="csStatusHint">' + escapeHtml(STATUS_HINT[c.status] || '') + (lastAt ? (STATUS_HINT[c.status] ? ' · ' : '') + 'since ' + fmt(lastAt) : '') + '</div></div>'
       + '</div>'
       + '<div class="cs-facts">'
         + '<div><span class="cs-k">Overdue</span><b>' + (over.length ? money(r2(over.reduce(function(s, r){ return s + r.i.outstanding; }, 0))) : '—') + '</b><em>' + (over.length ? plural(over.length, 'invoice') + ', oldest ' + plural(oldest, 'day') : 'Nothing overdue') + '</em></div>'
@@ -400,31 +391,8 @@
       + (pending ? '<div class="cs-note"><span>' + money(pending) + ' of interest and fees is waiting for your approval, so it isn’t in the total yet.</span><button class="btn sm" data-cs-review>Review charges</button></div>' : '')
       + '<div class="cs-scroll"><table class="cs-t"><thead><tr><th scope="col">Invoice</th><th scope="col" class="cs-sm-hide">Due</th><th scope="col">Status</th><th scope="col" class="num cs-sm-hide">Amount</th><th scope="col" class="num cs-sm-hide">Interest &amp; fees</th><th scope="col" class="num">Owing</th></tr></thead><tbody>'
       + rows.map(function(r){ var i = r.i; return '<tr><td>' + escapeHtml(i.invoice_number || '—') + '</td><td class="cs-sm-hide">' + (i.due_date ? fmt(i.due_date) : '—') + '</td><td>' + ageTxt(i) + '</td><td class="num cs-sm-hide">' + money(i.outstanding) + '</td><td class="num cs-sm-hide">' + chTxt(r) + '</td><td class="num">' + money(r2(i.outstanding + r.applied)) + '</td></tr>'; }).join('')
-      + '<tr class="tot"><td class="cs-tot-l">Total owing</td><td class="cs-sm-hide"></td><td></td><td class="num cs-sm-hide">' + money(principal) + '</td><td class="num cs-sm-hide">' + money(r2(interest + fees)) + '</td><td class="num">' + money(total) + '</td></tr></tbody></table></div></section>';
+      + '<tr class="tot"><td class="cs-tot-l">Total owing</td><td class="cs-sm-hide"></td><td></td><td class="num cs-sm-hide">' + money(principal) + '</td><td class="num cs-sm-hide">' + money(r2(interest + fees)) + '</td><td class="num"><span>' + money(total) + '</span></td></tr></tbody></table></div></section>';
   }
-  function renderPipeline(c){
-    var idx = pipelineIndex(c.status);
-    return '<div class="pipeline">'+PIPELINE_STAGES.map(function(s,i){
-      var cls = i<idx ? 'done' : (i===idx ? 'current' : '');
-      return '<div class="pipeline-step '+cls+'">'+s.label+'</div>';
-    }).join('')+'</div>';
-  }
-  function renderPipelineActions(c){
-    if(caseDone(c.status)) return '<div class="empty-note" style="margin-top:10px;">This case is finished (' + escapeHtml(STATUS_LABEL[c.status]) + ').</div>';
-    var html = '<div class="action-row" style="margin-top:10px;align-items:center;">';
-    if(c.status === 'tribunal'){
-      html += '<div class="info-box" style="margin:0;"><div class="k">Referred to</div><div class="v small">'+escapeHtml(c.tribunalBody||'—')+'</div></div>'
-        + '<button class="btn primary" id="openRecoveryBtn">Open in Debt Recovery</button>';
-    } else if(c.status === 'debt_recovery' || c.status === 'escalated'){
-      html += '<button class="btn primary" id="openRecoveryBtn">Open in Debt Recovery</button><select id="tribunalSelect">'+TRIBUNAL_OPTIONS.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join('')+'</select>'
-        + '<button class="btn primary" id="toTribunalBtn">Refer to tribunal</button>';
-    } else {
-      html += '<button class="btn primary" id="toDebtRecoveryBtn">Move to Debt Recovery</button>';
-    }
-    html += '<button class="btn" id="markResolvedBtn">Mark paid in full</button></div>';
-    return html;
-  }
-
   async function openCase(id){
     var c = cases.filter(function(x){return x.id===id;})[0];
     if(!c) return;
@@ -435,32 +403,12 @@
     var html = ''
       +'<button class="back-link" id="backToCases">← Back to Debtors &amp; Cases</button>'
       +'<div class="detail-head"><div><h2>'+escapeHtml(c.debtor.name)+' '+nameCheckBadge(c.debtor, true)+'</h2><div class="meta">'+(c.debtor.legal_name ? escapeHtml(c.debtor.legal_name)+' · ' : '')+'ABN '+escapeHtml(c.debtor.abn ? fmtAbn(c.debtor.abn) : '—')+'</div></div>'
-        +'<div class="action-row"><button class="btn primary" data-goto="letters" data-preselect="'+c.id+'">Send letter of demand</button></div></div>'
+        +'<div class="action-row"><button class="btn" id="openRecoveryBtn">Debt Recovery</button><button class="btn primary" data-goto="letters" data-preselect="'+c.id+'">Send letter of demand</button></div></div>'
       +'<div id="contactCard" style="margin-bottom:16px;"></div>'
       + caseSummaryHtml(c, events)
-      +'<div class="card" style="margin-bottom:16px;"><div class="card-head"><h3>Escalation pipeline</h3></div><div class="card-body">'
-        +renderPipeline(c) + renderPipelineActions(c)
-      +'</div></div>'
-      +'<div class="card"><div class="card-head"><h3>Log a payment</h3></div><div class="card-body">'
-        +'<div class="inline-form"><label>Amount (AUD)<input type="number" step="0.01" min="0" id="paymentAmount"/></label><label>Date<input type="date" id="paymentDate" value="'+new Date().toISOString().slice(0,10)+'"/></label><button class="btn primary" id="logPaymentBtn">Log payment</button></div>'
-      +'</div></div>'
-      +'<div class="card" style="margin-top:16px;"><div class="card-head"><h3>Notes from email</h3></div><div class="card-body">'
-        +(notes.length ? notes.map(function(n){
-          var tag = n.invoice && n.invoice.invoice_number ? n.invoice.invoice_number : 'General';
-          var facts = [];
-          if(n.promised_date) facts.push('Promised by '+fmt(n.promised_date)+(n.promised_amount ? ' · '+money(n.promised_amount) : ''));
-          if(n.dispute_reason) facts.push('Dispute: '+n.dispute_reason);
-          if(n.suggested_action) facts.push('Next step: '+n.suggested_action);
-          return '<div class="tl-item"><div class="tl-dot '+(NOTE_TONE[n.category]||'ok')+'"></div><div class="tl-body"><b>'+escapeHtml(NOTE_CATEGORY_LABEL[n.category]||'Note')+'</b> <span class="pill new" style="margin-left:6px;">'+escapeHtml(tag)+'</span>'
-            +(n.ai_model ? ' <span class="pill not_connected" style="margin-left:4px;">AI: '+escapeHtml(n.ai_model)+'</span>' : '')
-            +'<p>'+escapeHtml(n.summary)+'</p>'
-            +((n.key_points||[]).length ? '<ul class="key-points">'+n.key_points.map(function(k){ return '<li>'+escapeHtml(k)+'</li>'; }).join('')+'</ul>' : '')
-            +(facts.length ? '<div class="note-facts">'+facts.map(function(f){ return '<div>'+escapeHtml(f)+'</div>'; }).join('')+'</div>' : '')
-            +(n.email_subject||n.email_from ? '<div class="tl-date">'+(n.email_subject?escapeHtml(n.email_subject):'')+(n.email_from?' · '+escapeHtml(n.email_from):'')+'</div>' : '')
-            +'<div class="tl-date">'+fmt(n.occurred_at)+'</div></div></div>';
-        }).join('') : '<div class="empty-note">No email notes yet — open a debtor email in Gmail and use the DebtJet Chrome extension to add one.</div>')
-      +'</div></div>'
-      +'<div class="card" style="margin-top:16px;"><div class="card-head"><h3>Case timeline</h3></div><div class="card-body">'
+      +'<div id="casePaymentsBox"></div>'
+      +'<div id="caseNotesBox"></div>'
+      +'<div class="card" style="margin-top:22px;"><div class="card-head"><h3>Case history</h3></div><div class="card-body">'
         +'<div class="timeline">'+(events.length ? events.map(function(t){
           return '<div class="tl-item"><div class="tl-dot '+(EVENT_TONE[t.event_type]||'ok')+'"></div><div class="tl-body"><b>'+escapeHtml(t.title)+'</b><p>'+escapeHtml(t.body||'')+'</p><div class="tl-date">'+fmt(t.occurred_at)+'</div></div></div>';
         }).join('') : '<div class="empty-note">No events yet.</div>')+'</div>'
@@ -471,62 +419,16 @@
     await loadDebtorContacts(c.debtor.id);
     renderContactCard(c); wireContactCard(c);
     document.getElementById('backToCases').addEventListener('click', function(){ showView('cases'); setActiveNav('cases'); });
-    var stSel = document.getElementById('csStatus');
-    if(stSel) stSel.addEventListener('change', async function(){
-      var to = stSel.value, from = c.status; if(to === from) return;
-      var patch = { status: to }; if(caseDone(to)) patch.resolved_at = new Date().toISOString(); else if(caseDone(from)) patch.resolved_at = null;
-      stSel.disabled = true;
-      var r = await sb.from('cases').update(patch).eq('id', c.id);
-      if(r.error){ stSel.disabled = false; stSel.value = from; toast('Could not change the status: ' + r.error.message); return; }
-      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'status_changed', title: 'Status: ' + STATUS_LABEL[to], body: 'Changed from ' + (STATUS_LABEL[from] || from) + '.', created_by: session.user.id });
-      toast('Status changed to ' + STATUS_LABEL[to] + '.');
-      await loadCases(); openCase(c.id); renderDashboard(); renderCasesTable(currentCaseFilter || 'all');
-    });
     var termsBtn = document.getElementById('detailView').querySelector('[data-cs-terms]');
     if(termsBtn) termsBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('terms'); });
     var reviewBtn = document.getElementById('detailView').querySelector('[data-cs-review]');
     if(reviewBtn) reviewBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('invoices'); });
     var gotoBtn = document.getElementById('detailView').querySelector('[data-goto]');
     if(gotoBtn) gotoBtn.addEventListener('click', function(){ selectLetterCase(c.id); showView('letters'); setActiveNav('letters'); });
-    document.getElementById('logPaymentBtn').addEventListener('click', async function(){
-      var amt = parseFloat(document.getElementById('paymentAmount').value);
-      var d = document.getElementById('paymentDate').value;
-      if(!amt || amt<=0){ toast('Enter an amount first.'); return; }
-      var oldest = c.invoices.slice().sort(function(a,b){ return String(a.due_date).localeCompare(String(b.due_date)); })[0];
-      var invId = oldest ? oldest.id : null; // applied to the oldest unpaid invoice
-      var r = await sb.from('payments').insert({ org_id: currentOrg.id, case_id: c.id, invoice_id: invId, amount: amt, paid_at: d, method: 'manual', source: 'manual', created_by: session.user.id });
-      if(r.error){ toast('Could not log payment: ' + r.error.message); return; }
-      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'payment_logged', title: 'Payment logged', body: money(amt) + ' recorded manually', created_by: session.user.id });
-      toast('Payment logged.');
-      await loadCases(); openCase(c.id); renderDashboard(); renderCasesTable(currentCaseFilter);
-    });
-    var toDR = document.getElementById('toDebtRecoveryBtn');
-    if(toDR) toDR.addEventListener('click', async function(){
-      var r = await sb.from('cases').update({ status: 'debt_recovery' }).eq('id', c.id);
-      if(r.error){ toast('Could not update case: ' + r.error.message); return; }
-      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'debt_recovery_started', title: 'Moved to Debt Recovery', body: 'Escalated beyond letters of demand.', created_by: session.user.id });
-      toast('Case moved to Debt Recovery.');
-      await loadCases(); openCase(c.id); renderDashboard(); renderCasesTable(currentCaseFilter);
-    });
     var openRec = document.getElementById('openRecoveryBtn');
     if(openRec) openRec.addEventListener('click', function(){ recState.caseId = c.id; showView('recovery'); setActiveNav('recovery'); });
-    var toTrib = document.getElementById('toTribunalBtn');
-    if(toTrib) toTrib.addEventListener('click', async function(){
-      var body = document.getElementById('tribunalSelect').value;
-      var r = await sb.from('cases').update({ status: 'tribunal', tribunal_body: body }).eq('id', c.id);
-      if(r.error){ toast('Could not update case: ' + r.error.message); return; }
-      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'tribunal_referred', title: 'Referred to ' + body, body: 'Case escalated to ' + body + ' for formal hearing.', created_by: session.user.id });
-      toast('Referred to ' + body + '.');
-      await loadCases(); openCase(c.id); renderDashboard(); renderCasesTable(currentCaseFilter);
-    });
-    var markRes = document.getElementById('markResolvedBtn');
-    if(markRes) markRes.addEventListener('click', async function(){
-      var r = await sb.from('cases').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', c.id);
-      if(r.error){ toast('Could not update case: ' + r.error.message); return; }
-      await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'resolved', title: 'Status: Paid in full', body: 'Marked paid in full.', created_by: session.user.id });
-      toast('Case marked paid in full.');
-      await loadCases(); openCase(c.id); renderDashboard(); renderCasesTable(currentCaseFilter);
-    });
+    await caseLogLoad(c);
+    caseLogMount(c, notes);
   }
 
   var TITLES = {

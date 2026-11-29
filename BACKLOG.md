@@ -39,6 +39,8 @@ Do these first. Each one speeds up everything after it.
 | P10 | ✅ SA pre-action notice template | S | — | Done 28 Nov 2026. Letters of Demand → "SA pre-action notice": the business's own notice of an intended Magistrates Court claim (name and address for service, the proposed claim, the written response the rules describe, 21 days), as the alternative to a CourtSA Final Notice. New "Your address" field from Settings. The SA eligibility checks point to it (run47). |
 | P11 | ✅ Rich editor for statement text and dispute responses | S | — | Done 28 Nov 2026. Bold, italic, underline and lists in the four statement text boxes and in "Our response"; shown formatted on the statement and in the evidence pack. Also fixed: editors in Debt Recovery inherited bold, so Bold toggled the wrong way (run50, run51). |
 | P12 | "One next step" header on every case (journey rail plus one primary action) | M | Yes | Builds on the new case statuses (29 Nov). |
+| P14 | Payments recorded in DebtJet go to Xero (applied to the invoice through Xero's Payments API, with a chosen bank account) | M | Yes | Today DebtJet blocks manual payments on Xero invoices and points to Xero, so nothing is counted twice. |
+| P15 | Per-invoice stage (which reminder or letter each invoice has had) on the case page, since one customer's invoices can be at different stages | M | Yes | Replaces the removed escalation pipeline. |
 | P13 | `xero-sync`: treat "Closed / written off" cases like "Paid in full" when finding a contact's open case (it only skips `resolved` now) | S | Yes | Edge function redeploy. Low risk while Xero is disconnected. |
 
 ## P2 — Integrations
@@ -60,6 +62,7 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [ ] **Confirm the TAS minor civil claim limit** with the Hobart registry ($15,000 under SR 2023/77 vs $5,000 on the court's page).
 
 ## Recently done
+- 29 Nov 2026 (later): case page: no highlight or status menu, lighter total row, escalation pipeline removed, Debt Recovery button in the header; Payments (typed amount, method, reference, spread oldest first or to one invoice, remove with Undo, Xero invoices point to Xero, paid in full when cleared); Notes and contact log (any channel, who, when, promise fields, file up to 10 MB in private storage, edit, remove with Undo, search and filter). Migration `20261129120000_case_notes_and_payments.sql`.
 - 29 Nov 2026: case summary reworked (charges, approval note, colour-coded lateness); case statuses follow the journey (13 statuses in 4 groups, change from the case summary, statements and letters move a case forward on their own); demo data reset to one QLD client.
 - 28 Nov 2026: Accounts tab (contacts and history merged), statement sent status with auto-detect, Quick find, compact contact rows, bank warning moved to an insert clause.
 - 25–27 Nov 2026: terms-based interest and fees with acceptance evidence, terms review by AI, a verified "what these terms allow".

@@ -6,6 +6,7 @@ The app is plain JavaScript with no build step. `index.html` loads these files *
 |---|---|
 | `core.js` | Supabase client, app state, screens, sign-in, start-up, data loading, formatting helpers |
 | `cases.js` | Dashboard, Debtors & Cases, contact cards (ABN check), case detail |
+| `case-log.js` | Case detail: payments logged by hand (record, remove with undo) and the notes & contact log (any channel, optional file) |
 | `shell.js` | DebtJet dialog (`djAsk`), paragraph editor, floating toolbar, Insert panel, Style dock |
 | `letters.js` | Letters of Demand: clauses, letter model, editor, AI draft, print and send |
 | `portal-integrations.js` | Debtor portal preview, Integrations page |

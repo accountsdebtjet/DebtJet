@@ -164,7 +164,7 @@
   /* ---------- data loading ---------- */
   async function loadCases(){
     var r = await sb.from('cases')
-      .select('id, status, interest_rate, opened_at, tribunal_body, debtors(*), invoices(id,invoice_number,description,amount,due_date,issued_date,status), payments(invoice_id,amount)')
+      .select('id, status, interest_rate, opened_at, tribunal_body, debtors(*), invoices(id,invoice_number,description,amount,due_date,issued_date,status,source), payments(invoice_id,amount)')
       .eq('org_id', currentOrg.id)
       .order('opened_at', { ascending: true });
     if(r.error){ toast('Could not load cases: ' + r.error.message); cases = []; return; }
@@ -188,7 +188,7 @@
       var fees = Math.round(open.reduce(function(s,i){ return s + i.fees; }, 0) * 100) / 100;
       return {
         id: c.id, status: c.status, openedAt: c.opened_at, interestRate: rateForDebtor(c.debtor_id), tribunalBody: c.tribunal_body,
-        debtor: c.debtors || {}, invoices: open,
+        debtor: c.debtors || {}, invoices: open, allInvoices: (c.invoices || []).slice().sort(function(a,b){ return String(a.due_date||'').localeCompare(String(b.due_date||'')); }),
         invoiceNumber: open[0] ? open[0].invoice_number : '—',
         dueDate: open[0] ? open[0].due_date : null,
         amount: principal, daysOverdue: daysOverdue, interest: interest, fees: fees, total: Math.round((principal + interest + fees) * 100) / 100
