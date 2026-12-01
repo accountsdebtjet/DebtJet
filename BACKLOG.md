@@ -1,4 +1,4 @@
-# DebtJet backlog (29 Nov 2026)
+# DebtJet backlog (1 Dec 2026)
 
 How to use this list:
 - Agents pick the top unblocked item in the highest-priority section, follow `CLAUDE.md`, and tick the item off with the date and commit.
@@ -72,7 +72,7 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [ ] **Independent security check** before real customer data is stored.
 - [ ] **Google Workspace Marketplace** verification for the Gmail add-on (OAuth consent screen, move the Apps Script project to the `debtjet` Cloud project).
 - [ ] **Accounts:** upgrade Google Cloud to a full account; note the Anthropic API key's expiry date and renew it before then.
-- [ ] **Confirm the TAS minor civil claim limit** with the Hobart registry ($15,000 under SR 2023/77 vs $5,000 on the court's page).
+- [x] **TAS minor civil claim limit:** $15,000 under SR 2023/77 reg 3 (from 10 Dec 2023), confirmed by the research on 1 Dec 2026; two older court pages still say $5,000.
 
 ## Recently done
 - 1 Dec 2026: procedure libraries for all 8 states (R2–R8, 8 forums, 280 documents, 211 events); existing state rules corrected from the research (ACT default judgment removed in 2024 rules, SA express post/Form 31/6 months, TAS $15,000 limit confirmed and service wording, VCAT enforcement and ASIC extract, VIC Form 4B and filing channels, WA fees from 1 July and 1-year service, NT links and enforcement, NSW default judgment fee and 9-month claim removed).
