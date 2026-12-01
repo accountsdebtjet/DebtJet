@@ -42,12 +42,21 @@ async def main():
         await pg.click('[data-rtab-btn="outcome"]'); await pg.wait_for_timeout(500)
         t = await pg.inner_text('#recRoot .rp')
         check('The order isn’t paid' in t and 'Notice of hearing' in t, 'Outcome tab shows hearing, decision and enforcement steps')
-        # A state not researched yet shows a placeholder with the official guide
-        await pg.evaluate("window.__DB.recovery_matters[0].jurisdiction='TAS'; window.__DB.recovery_matters[0].forum='TAS_MC_MINOR_CIVIL'")
-        await pg.select_option('#recJurSelect', 'TAS'); await pg.wait_for_timeout(500)
-        await pg.click('[data-rtab-btn="lodge"]'); await pg.wait_for_timeout(400)
-        ph = await pg.inner_text('#recRoot')
-        check('being added' in ph, 'Other states: says detailed steps are being added', ph[-400:])
+        # Every state's tribunal or court now has its own library (forum picked per state; VIC also checks VCAT).
+        forums = {'VIC':'VIC_MC_COMPLAINT','NSW':'NSW_LC_SMALL_CLAIMS','SA':'SA_MC_MINOR_CIVIL','WA':'WA_MC_MINOR_CASE','TAS':'TAS_MC_MINOR_CIVIL','ACT':'ACAT_CIVIL_DEBT','NT':'NTCAT_SMALL_CLAIM'}
+        for st, fk in forums.items():
+            await pg.evaluate("window.__DB.recovery_matters[0].jurisdiction=%r; window.__DB.recovery_matters[0].forum=%r" % (st, fk))
+            await pg.select_option('#recJurSelect', st); await pg.wait_for_timeout(400)
+            await pg.click('[data-rtab-btn="lodge"]'); await pg.wait_for_timeout(300)
+            n = await pg.evaluate("Object.keys(REC_PROC[%r].docs).length" % fk)
+            lib = await pg.locator('#recRoot .rp-lib > summary').inner_text() if await pg.locator('#recRoot .rp-lib').count() else ''
+            check(n >= 20 and ('(%d)' % n) in lib and await pg.locator('#recRoot .rp-ev').count() > 0, st + ': library shows (' + str(n) + ' documents)', lib)
+        check(await pg.evaluate("!!REC_PROC.VCAT_CIVIL_CLAIMS && REC_PROC.VCAT_CIVIL_CLAIMS.events.length > 20"), 'VCAT library loaded')
+        # A forum with no library yet still shows the placeholder with the official guide
+        await pg.evaluate("window.__keep = REC_PROC.NTCAT_SMALL_CLAIM; delete REC_PROC.NTCAT_SMALL_CLAIM; renderRecovery()")
+        await pg.click('[data-rtab-btn="outcome"]'); await pg.wait_for_timeout(300); await pg.click('[data-rtab-btn="lodge"]'); await pg.wait_for_timeout(300)
+        check('being added' in await pg.inner_text('#recRoot'), 'A forum without a library says steps are being added')
+        await pg.evaluate("REC_PROC.NTCAT_SMALL_CLAIM = window.__keep")
         await pg.set_viewport_size({'width':420,'height':900}); await pg.wait_for_timeout(300)
         over = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         check(over <= 1, 'Fits a narrow screen', over)

@@ -42,15 +42,17 @@ Do these first. Each one speeds up everything after it.
 | P14 | Payments recorded in DebtJet go to Xero (applied to the invoice through Xero's Payments API, with a chosen bank account) | M | Yes | Today DebtJet blocks manual payments on Xero invoices and points to Xero, so nothing is counted twice. |
 | P15 | Per-invoice stage (which reminder or letter each invoice has had) on the case page, since one customer's invoices can be at different stages | M | Yes | Replaces the removed escalation pipeline. |
 | R1 | ✅ Procedure library: QLD (QCAT minor debt) | M | — | Done 29 Nov 2026. `js/rec-procedures.js`: 22 documents (QCAT forms 3, 6, 7, 9, 39, 42, 43, 55, 58, SEPA Form 1, and Magistrates Court enforcement forms 9, 46, 70, 71, 74–78) and 20 "what can happen next" events, as ▸ rows on Lodge & serve and Outcome (run56). |
-| R2 | Procedure library: VIC (VCAT civil claims and Magistrates' Court) | M | Yes | Same structure; one entry per forum code. Official sources only, with the date checked. |
-| R3 | Procedure library: NSW (Local Court small claims) | M | Yes | |
-| R4 | Procedure library: SA (Magistrates Court minor civil) | M | Yes | |
-| R5 | Procedure library: WA (Magistrates Court minor case) | M | Yes | |
-| R6 | Procedure library: TAS (Magistrates Court minor civil) | M | Yes | |
-| R7 | Procedure library: ACT (ACAT civil disputes) | M | Yes | |
-| R8 | Procedure library: NT (NTCAT small claims) | M | Yes | |
+| R2 | ✅ Procedure library: VIC (VCAT civil claims and Magistrates' Court) | M | — | Done 1 Dec 2026 by parallel research agents (see `docs/procedure-research/`). |
+| R3 | ✅ Procedure library: NSW (Local Court small claims) | M | — | Done 1 Dec 2026 by parallel research agents (see `docs/procedure-research/`). |
+| R4 | ✅ Procedure library: SA (Magistrates Court minor civil) | M | — | Done 1 Dec 2026 by parallel research agents (see `docs/procedure-research/`). |
+| R5 | ✅ Procedure library: WA (Magistrates Court minor case) | M | — | Done 1 Dec 2026 by parallel research agents (see `docs/procedure-research/`). |
+| R6 | ✅ Procedure library: TAS (Magistrates Court minor civil) | M | — | Done 1 Dec 2026 by parallel research agents (see `docs/procedure-research/`). |
+| R7 | ✅ Procedure library: ACT (ACAT civil disputes) | M | — | Done 1 Dec 2026 by parallel research agents (see `docs/procedure-research/`). |
+| R8 | ✅ Procedure library: NT (NTCAT small claims) | M | — | Done 1 Dec 2026 by parallel research agents (see `docs/procedure-research/`). |
 | P16 | Claim from an account statement: for customers with many invoices, claim the statement balance as at its date, with the invoices as an attached schedule (claim, evidence pack, letters) | M | Yes | **Owner:** confirm the design first. |
 | P17 | Save space across the app: collapsible ▸ sections (statement invoice notes first, then long sections in Statements, Interest & Fees and the case page) | M | Yes | Owner asked 29 Nov 2026. |
+| R9 | Confirm the open points from the procedure research with each registry: NSW default judgment fee and time limit; TAS appeal time (14 days?); VIC self-represented portal filing; VCAT fees for reopening and appeals; SA and WA direct form links; NT Local Court enforcement form numbers | S | Yes | **Owner** or an agent with phone/email. Notes in `docs/procedure-research/`. |
+| R10 | NSW: affidavits and witness statements must not be prepared with AI (Legal Aid NSW). Decide how DebtJet AI drafting is labelled or limited for NSW court documents | S | — | **Owner decision.** |
 | P13 | `xero-sync`: treat "Closed / written off" cases like "Paid in full" when finding a contact's open case (it only skips `resolved` now) | S | Yes | Edge function redeploy. Low risk while Xero is disconnected. |
 
 ## P2 — Integrations
@@ -73,6 +75,7 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [ ] **Confirm the TAS minor civil claim limit** with the Hobart registry ($15,000 under SR 2023/77 vs $5,000 on the court's page).
 
 ## Recently done
+- 1 Dec 2026: procedure libraries for all 8 states (R2–R8, 8 forums, 280 documents, 211 events); existing state rules corrected from the research (ACT default judgment removed in 2024 rules, SA express post/Form 31/6 months, TAS $15,000 limit confirmed and service wording, VCAT enforcement and ASIC extract, VIC Form 4B and filing channels, WA fees from 1 July and 1-year service, NT links and enforcement, NSW default judgment fee and 9-month claim removed).
 - 29 Nov 2026 (late): Debt Recovery procedure library, QLD first (R1).
 - 29 Nov 2026 (night): acceptance evidence from an email file (.eml): the browser keeps only date, sender, subject and the signed attachment (email text never stored); DebtJet AI (`review-evidence`) checks the signed document (signed, by whom, when, right terms and customer) and compares dates with the acceptance and the email (run55). Migration `20261129140000_evidence_email_and_ai_check.sql`. Demo thread "[DEMO] Terms of Trade - signed copy" in the accounts inbox.
 - 29 Nov 2026 (evening): case history hidden until "Show" (remembers while you work); repeats in a row, such as portal views, show once with ×N and the date range (run54).

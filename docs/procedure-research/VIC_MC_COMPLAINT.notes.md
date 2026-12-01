@@ -1,0 +1,16 @@
+# VIC_MC_COMPLAINT: checks against recovery.js (REC_RULES.VIC), 29 Nov 2026
+
+1. **Form 4B is missing.** `lodge` mentions only Form 4A. The court asks for Form 4A *and* Form 4B (proper basis certification) with the complaint. They are also needed with a default application if not already filed. `noResponse` mentions only the affidavit of service.
+   https://www.mcv.vic.gov.au/civil-matters/starting-civil-matter ; https://www.mcv.vic.gov.au/civil-matters/default-judgments
+2. **Online filing wording may overstate it.** `lodge` says "File the complaint online through the courts' portal". Practice Direction 2 of 2025 (paras 16–20) says CMS portal filing is for registered practitioners. Self-represented litigants and unregistered practitioners file by email to the registry, or by mail or in person. The MCV starting page lists only in person or by post. It's worth checking whether businesses filing for themselves can use the portal.
+   https://www.mcv.vic.gov.au/sites/default/files/2025-07/Practice%20Direction%20No.%202%20of%202025_Civil%20Jurisdiction%20Practice%20Direction_As%20at%2021.07.2025.pdf
+3. **12-month dismissal isn't mentioned.** A complaint can be dismissed if no defence or default order is filed within 12 months. You can apply to extend a complaint (Form 46A). `serveWithinMonths: 12` is correct.
+   https://www.mcv.vic.gov.au/civil-matters/default-judgments
+4. **Default order detail.** For a debt or liquidated demand, no supporting affidavit is needed with Form 21A. Form 21A can be lodged in the courts portal. This isn't wrong, just missing. https://courts.vic.gov.au/cmshelpcentre/lodge-default-order
+5. **Interstate notice.** The "interstate notice to defendant" is Form 1 under the Service and Execution of Process Act 1992 (current PDF dated 2026-06). The 21 days run from when the defendant *receives* it. This is consistent with `responseDays: 21`.
+   https://www.mcv.vic.gov.au/sites/default/files/2026-06/Notice%20to%20defendant%20-%20Form%201.pdf
+6. **Fees.** The fee unit of $17.27 (1 July 2026) is confirmed. The ready reckoner says businesses with turnover *under* $200,000 pay the standard rate and *more than* $200,000 pay the corporate rate. recovery.js says "$200,000 or less", which leaves exactly $200,000 ambiguous. I couldn't extract the complaint filing-fee bands from the PDF, so the per-band amounts are unverified. The reckoner does show $352.30 as the corporate fee for a non-monetary claim or counterclaim, which equals the first band in recovery.js.
+   https://www.mcv.vic.gov.au/sites/default/files/2026-06/Court%20Fees%20and%20Costs%20Ready%20Reckoner%20-%201%20July%202026.pdf
+7. **Where defended claims go (not in recovery.js, but for hearingLabel copy).** The MCV "Resolving a dispute" page says a pre-hearing conference is for claims of $40,000 or more. Practice Direction 2 of 2025 para 44 says claims under $10,000 go to a PHC or arbitration, $10,000–$40,000 to a PHC, mediation or ENE, and over $40,000 to mediation or ENE. I used the Practice Direction.
+8. **Supreme Court appeals.** The Supreme Court's page says 30 days from the decision, not 28.
+   https://www.supremecourt.vic.gov.au/going-to-court/representing-yourself/appeal-a-decision-made-by-the-magistrates-court
