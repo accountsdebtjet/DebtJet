@@ -1,4 +1,4 @@
-# DebtJet backlog (1 Dec 2026)
+# DebtJet backlog (4 Dec 2026)
 
 How to use this list:
 - Agents pick the top unblocked item in the highest-priority section, follow `CLAUDE.md`, and tick the item off with the date and commit.
