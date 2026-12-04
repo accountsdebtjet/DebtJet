@@ -32,10 +32,15 @@
   }
   function renderSourceStates(){
     var on = connectedSources();
+    // Top bar: an icon for each connected app (Xero's blue round logo; QuickBooks' own logo), then a plain "+".
     document.getElementById('tbSrcLogos').innerHTML = on.map(function(p){ var meta = PROVIDER_META[p];
-      return '<button type="button" class="tb-src-chip" data-src-open title="' + escapeHtml(meta.label) + ' connected"><img src="' + meta.logo[0] + '" alt="' + escapeHtml(meta.label) + '" class="tb-src-' + p + '" /><span class="tb-src-dot" aria-hidden="true"></span></button>'; }).join('');
+      return '<button type="button" class="tb-src-chip' + (meta.icon ? ' icon' : '') + '" data-src-open title="' + escapeHtml(meta.label) + ' is connected" aria-label="' + escapeHtml(meta.label) + ' is connected. Manage connections">'
+        + (meta.icon ? '<img src="' + meta.icon + '" alt="" class="tb-src-' + p + '" />'
+          : '<img src="' + meta.logo[0] + '" alt="" class="tb-src-' + p + ' lg-light" /><img src="' + meta.logo[1] + '" alt="" class="tb-src-' + p + ' lg-dark" />') + '</button>'; }).join('');
     var add = document.getElementById('tbSrcAdd');
-    add.textContent = on.length ? '+ Connect or import' : '+ Connect accounting app';
+    add.textContent = '+';
+    add.title = on.length ? 'Connect another app or import' : 'Connect an accounting app or import';
+    add.setAttribute('aria-label', add.title);
     document.getElementById('srcAppGrid').innerHTML = ['xero', 'quickbooks'].map(function(p){
       var meta = PROVIDER_META[p], conn = on.indexOf(p) >= 0;
       return '<div class="src-tile' + (conn ? ' on' : '') + '"><div class="src-tile-top"><img src="' + meta.logo[0] + '" alt="' + escapeHtml(meta.label) + '" class="src-tile-logo tb-src-' + p + '" /><span class="pill ' + (conn ? 'connected' : 'not_connected') + '">' + (conn ? 'Connected' : 'Not connected') + '</span></div>'

@@ -567,12 +567,14 @@
   /* Top bar: connected apps */
   .tb-sources{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;}
   .tb-src-logos{display:flex;gap:6px;align-items:center;}
-  .tb-src-chip{position:relative;display:inline-flex;align-items:center;height:34px;padding:0 12px;background:#fff;border:1px solid rgba(11,42,91,.18);border-radius:9px;cursor:pointer;}
-  .tb-src-chip:hover{border-color:#0B2A5B;}
-  .tb-src-chip img{height:16px;width:auto;display:block;}
-  .tb-src-chip img.tb-src-quickbooks{height:22px;}
-  .tb-src-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:#1FA35B;border:2px solid #fff;}
-  .tb-src-add{height:34px;border:1px dashed rgba(11,42,91,.5);background:color-mix(in srgb, var(--topbar-bg) 65%, #fff 35%);color:var(--topbar-text,#0B2A5B);border-radius:9px;padding:0 12px;font:inherit;font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap;}
+  /* Connected apps: the partner's own logo on its own (no box around it), then the "+" button. */
+  .tb-src-chip{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 2px;background:none;border:0;border-radius:50%;cursor:pointer;}
+  .tb-src-chip img{height:16px;width:auto;}
+  .tb-src-chip.icon img{height:40px;width:40px;margin:-3px;}  /* Xero's file includes its clear space */
+  .tb-src-chip img.tb-src-quickbooks{height:20px;}
+  .tb-src-chip:hover img,.tb-src-chip:focus-visible img{filter:brightness(1.06);}
+  .tb-src-chip:focus-visible{outline:2px solid var(--topbar-text,#0B2A5B);outline-offset:1px;}
+  .tb-src-add{height:34px;border:1px dashed rgba(11,42,91,.5);background:color-mix(in srgb, var(--topbar-bg) 65%, #fff 35%);color:var(--topbar-text,#0B2A5B);border-radius:9px;width:34px;padding:0;font:inherit;font-weight:500;font-size:20px;line-height:1;cursor:pointer;white-space:nowrap;}
   .tb-src-add:hover{background:color-mix(in srgb, var(--topbar-bg) 30%, #fff 70%);}
   .pdf-actions [hidden]{display:none !important;}
   .topbar .search{margin-left:0;}
@@ -605,7 +607,6 @@
   .pdf-fallback .ai-flag{max-width:794px;margin:0 auto 12px;}
   .a4-sheet{width:794px;max-width:100%;min-height:1123px;margin:0 auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);}
   .pdf-src{border:none !important;box-shadow:none !important;border-radius:0 !important;}
-  @media (max-width:900px){ .tb-sources .tb-src-add{font-size:0;padding:0 10px;} .tb-sources .tb-src-add::before{content:'+';font-size:16px;} }
   @media (max-width:900px){ .stmt-shell.stmt-shell-doc{grid-template-columns:1fr;} }
   @media (max-width:640px){ .topbar{flex-wrap:wrap;} .topbar .tb-sources{order:3;margin-left:0;} }
   .stmt-shell{display:grid;grid-template-columns:minmax(320px,.85fr) minmax(0,1.45fr);gap:16px;align-items:start;}

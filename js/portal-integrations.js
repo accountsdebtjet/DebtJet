@@ -44,7 +44,7 @@
 
   /* ---------- integrations ---------- */
   var PROVIDER_META = {
-    xero: { label:'Xero', color:'#13B5EA', letter:'X', logo:['assets/logos/xero-midnight.svg','assets/logos/xero-white.svg'], desc:'Syncs invoices, contacts and payment status. New overdue invoices create a case automatically.' },
+    xero: { label:'Xero', color:'#13B5EA', letter:'X', logo:['assets/logos/xero-midnight.svg','assets/logos/xero-white.svg'], icon:'assets/logos/xero-logo-blue.svg', desc:'Syncs invoices, contacts and payment status. New overdue invoices create a case automatically.' },
     quickbooks: { label:'QuickBooks', color:'#2CA01C', letter:'Q', logo:['assets/logos/quickbooks-dark-text.webp','assets/logos/quickbooks-white-text.webp'], desc:'Syncs invoices and customer records for businesses using QuickBooks Online instead of Xero.' },
     outlook: { label:'Outlook', color:'#2E8FC4', letter:'O', desc:'Sends letters of demand and reminders, and logs replies against the matching case automatically.' },
     google_workspace: { label:'Google Workspace', color:'#D9B310', letter:'G', desc:'Alternative send channel for letters and reminders, plus calendar holds for follow-up call reminders.' }
