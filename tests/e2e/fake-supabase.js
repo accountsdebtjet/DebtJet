@@ -123,15 +123,42 @@ window.termsBaseline=termsBaseline; window.termsEvNeeds=termsEvNeeds; window.ter
       DB.terms_evidence.push({id:'ev-'+ix,org_id:'org1',acceptance_id:'acc-'+ix,source:'upload',grade:'evidence',storage_path:'org1/evidence/seed.pdf',file_name:'Signed credit application.pdf'}); });
   }
   window.__DB=DB; window.__writes=[];
+  // Emulates the activity_feed view (supabase/migrations/20261204120000_activity_feed.sql): one row per thing that happened.
+  function fakeActivity(){
+    var out=[], A=function(r){ out.push(Object.assign({org_id:'org1',debtor_id:null,case_id:null,invoice_id:null,direction:null,title:null,quote:null,actor:null,counts_as_contact:false,meta:{}},r)); };
+    var caseDeb=function(id){ var c=(DB.cases||[]).filter(function(x){return x.id===id;})[0]; return c?c.debtor_id:null; };
+    var invOf=function(id){ return (DB.invoices||[]).filter(function(x){return x.id===id;})[0]||null; };
+    var strip=function(o){ var r={}; Object.keys(o).forEach(function(k){ if(o[k]!==null&&o[k]!==undefined&&o[k]!=='') r[k]=o[k]; }); return r; };
+    (DB.case_events||[]).forEach(function(e){ if(e.event_type==='note_added'||e.event_type==='letter_sent') return; var p=/^portal/.test(e.event_type||'');
+      A({id:'evt:'+e.id,debtor_id:caseDeb(e.case_id),case_id:e.case_id,occurred_at:e.occurred_at||e.created_at,source:p?'portal':'debtjet',channel:p?'portal':/^payment/.test(e.event_type||'')?'payment':'system',kind:e.event_type,title:e.title,quote:e.body||null,actor:e.created_by||null,ref_table:'case_events',ref_id:e.id}); });
+    (DB.case_notes||[]).forEach(function(n){ var src=n.source==='gmail'||n.source==='outlook'?n.source:n.source==='chrome_extension'?'gmail':'manual';
+      A({id:'note:'+n.id,debtor_id:n.debtor_id||caseDeb(n.case_id),case_id:n.case_id||null,invoice_id:n.invoice_id||null,occurred_at:n.occurred_at,source:src,channel:n.channel||(n.source==='manual'?'note':'email'),kind:'note',direction:n.direction||(n.source==='manual'?null:'in'),quote:n.summary,actor:n.created_by||null,ref_table:'case_notes',ref_id:n.id,
+        meta:strip({category:n.category,person:n.contact_person,email_from:n.email_from,email_subject:n.email_subject,file_name:n.file_name,file_path:n.file_path,file_size:n.file_size,promised_date:n.promised_date,promised_amount:n.promised_amount,dispute_reason:n.dispute_reason,key_points:(n.key_points||[]).length?n.key_points:null,ai_model:n.ai_model,note_source:n.source||'manual',updated_at:n.updated_at})}); });
+    (DB.correspondence_log||[]).forEach(function(l){ A({id:'log:'+l.id,debtor_id:l.debtor_id,case_id:l.case_id||null,invoice_id:l.invoice_id||null,occurred_at:l.occurred_at,source:'manual',channel:l.channel==='sms'?'message':l.channel,kind:'log',direction:l.direction,title:l.subject||null,quote:l.summary,actor:l.created_by||null,ref_table:'correspondence_log',ref_id:l.id,counts_as_contact:!!l.counts_as_contact}); });
+    (DB.letters||[]).forEach(function(t){ if(t.status!=='sent') return; A({id:'ltr:'+t.id,debtor_id:caseDeb(t.case_id),case_id:t.case_id,occurred_at:t.sent_at||t.created_at,source:'debtjet',channel:'letter',kind:'letter_sent',direction:'out',quote:t.subject||null,actor:t.created_by||null,ref_table:'letters',ref_id:t.id,counts_as_contact:true,meta:strip({type:t.type,send_via:t.send_via,amount:t.amount_at_send,interest:t.interest_at_send})}); });
+    (DB.statements||[]).forEach(function(s){ (s.debtor_ids||[]).forEach(function(d){ var m=strip({number:s.totals&&s.totals.number,recipient:s.recipient_name,amount:s.total_amount});
+      A({id:'stp:'+s.id+':'+d,debtor_id:d,occurred_at:s.generated_at||s.created_at,source:'debtjet',channel:'statement',kind:'statement_prepared',ref_table:'statements',ref_id:s.id,meta:m});
+      if(s.status==='sent'&&s.sent_at) A({id:'sts:'+s.id+':'+d,debtor_id:d,occurred_at:s.sent_at,source:'debtjet',channel:'statement',kind:'statement_sent',direction:'out',ref_table:'statements',ref_id:s.id,counts_as_contact:true,meta:Object.assign({},m,strip({sent_via:s.sent_via,sent_to:s.sent_to}))}); }); });
+    (DB.payments||[]).forEach(function(p){ if(p.source!=='xero'&&p.source!=='quickbooks') return; var i=invOf(p.invoice_id)||{};
+      A({id:'pay:'+p.id,debtor_id:i.debtor_id||null,case_id:p.case_id||null,invoice_id:p.invoice_id,occurred_at:p.paid_at,source:p.source,channel:'payment',kind:'payment:'+(p.method||'payment'),direction:'in',ref_table:'payments',ref_id:p.id,meta:strip({amount:p.amount,invoice:i.invoice_number,reference:p.reference})}); });
+    (DB.invoices||[]).forEach(function(i){ var src=['xero','quickbooks','csv'].indexOf(i.source)>=0?i.source:'debtjet';
+      A({id:'inv:'+i.id,debtor_id:i.debtor_id||(i.debtor&&i.debtor.id)||null,case_id:i.case_id||null,invoice_id:i.id,occurred_at:i.issued_date||i.created_at,source:src,channel:'invoice',kind:'invoice_issued',direction:'out',quote:i.description||null,ref_table:'invoices',ref_id:i.id,meta:strip({invoice:i.invoice_number,amount:i.amount,due:i.due_date,status:i.status})}); });
+    (DB.invoice_charge_decisions||[]).forEach(function(d){ var i=invOf(d.invoice_id)||{}; A({id:'chg:'+d.invoice_id,debtor_id:i.debtor_id||null,case_id:i.case_id||null,invoice_id:d.invoice_id,occurred_at:d.decided_at,source:'debtjet',channel:'system',kind:'charge_'+d.decision,quote:d.reason||null,actor:d.decided_by||null,ref_table:'invoice_charge_decisions',ref_id:d.invoice_id,meta:strip({invoice:i.invoice_number})}); });
+    (DB.terms_acceptances||[]).forEach(function(a){ if(!a.debtor_id) return; var o=(DB.org_terms_documents||[]).filter(function(x){return x.id===a.document_id;})[0]; if(!o) return;
+      A({id:'trm:'+a.id,debtor_id:a.debtor_id,occurred_at:a.accepted_on,source:'debtjet',channel:'terms',kind:'terms_accepted',direction:'in',quote:a.note||null,actor:a.created_by||null,ref_table:'terms_acceptances',ref_id:a.id,meta:strip({terms:o.title,how:a.accepted_how,grade:a.evidence_grade})}); });
+    return out.filter(function(r){ return r.occurred_at; });
+  }
   function builder(table){
     var st={single:false,op:'select',payload:null,f:[]};
     var b={};
     ['select','neq','in','order','limit','gte','lte','gt','lt','is','not','or','ilike','overlaps'].forEach(function(m){ b[m]=function(){ return b; }; });
     b.eq=function(k,v){ st.f.push([k,v]); return b; };
+    if(table==='activity_feed'){ st.inF=[]; b.in=function(k,v){ st.inF.push([k,v]); return b; }; b.or=function(x){ st.orF=String(x).split(',').map(function(p){ var a=p.split('.eq.'); return [a[0],a[1]]; }); return b; }; }
     b.maybeSingle=function(){st.single=true;return b;}; b.single=function(){st.single=true;return b;};
     ['insert','update','upsert','delete'].forEach(function(m){ b[m]=function(p){ st.op=m; st.payload=p; window.__writes.push({table:table,op:m,payload:p}); return b; }; });
     b.then=function(res,rej){
       var rows=DB[table]||[];
+      if(table==='activity_feed'){ rows=fakeActivity().filter(function(r){ return st.inF.every(function(f){ return f[1].indexOf(r[f[0]])>=0; }) && (!st.orF || st.orF.some(function(f){ return r[f[0]]===f[1]; })); }).sort(function(a,b){ return String(b.occurred_at).localeCompare(String(a.occurred_at)); }); }
       if(st.op==='insert'||st.op==='upsert'){ var arr=(Array.isArray(st.payload)?st.payload:[st.payload]).map(function(x){return Object.assign({id:'new-'+Math.random().toString(36).slice(2),decided_at:new Date().toISOString(),decided_by:'u1'},x);}); if(table==='statements') arr.forEach(function(x){ if(!x.generated_at) x.generated_at=new Date().toISOString(); if(!x.status) x.status='draft'; }); if(table==='invoice_charge_decisions'){ arr.forEach(function(x){ DB[table]=DB[table].filter(function(y){return y.invoice_id!==x.invoice_id;}); DB[table].push(x); }); } else if(st.op==='insert') arr.forEach(function(x){rows.push(x);}); else DB[table]=[arr[0]]; rows=arr; }
       var match=function(r){ return st.f.every(function(f){ return r[f[0]]===undefined || r[f[0]]===f[1]; }); };
       if(st.op==='update'){ rows=rows.filter(function(r){ return st.f.length && st.f.every(function(f){ return r[f[0]]===f[1]; }); }); rows.forEach(function(r){ Object.assign(r, st.payload); if(table==='recovery_disputes' && 'approved_at' in st.payload) r.approved_at = st.payload.approved_at; }); }

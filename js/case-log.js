@@ -5,7 +5,7 @@
   var PAY_METHOD = { bank_transfer: 'Bank transfer', card: 'Card', bpay: 'BPAY', cash: 'Cash', cheque: 'Cheque', other: 'Other', manual: 'Logged by hand' };
   var NOTE_CHANNEL = { phone: 'Phone call', email: 'Email', message: 'Text or chat message', letter: 'Letter or post', in_person: 'In person', meeting: 'Meeting', document: 'Document', other: 'Other' };
   var NOTE_CHANNEL_HINT = { email: 'From an address that isn’t connected to DebtJet', message: 'SMS or a chat app', document: 'A document with useful information (attach it below)' };
-  var clState = { caseId: null, payments: [], notes: [], noteForm: null, noteQ: '', noteCh: '', payOpen: false };
+  var clState = { caseId: null, payments: [], notes: [], feed: [], noteForm: null, payOpen: false };
 
   function clMoneyIn(v){ var s = String(v == null ? '' : v).replace(/[$,\s]/g, ''); if(!/^\d+(\.\d{1,2})?$/.test(s)) return NaN; return r2(Number(s)); }
   function clFileSize(n){ n = Number(n) || 0; return n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
@@ -134,45 +134,30 @@
       + '<div class="cl-actions"><button class="btn primary" data-note-save>' + (n.id ? 'Save changes' : 'Add note') + '</button><button class="btn ghost" data-note-cancel>Cancel</button></div>'
       + '</div>';
   }
-  function caseNoteItemHtml(n){
-    var manual = !n.source || n.source === 'manual';
-    var ch = n.channel ? NOTE_CHANNEL[n.channel] : (n.source === 'gmail' ? 'Email (Gmail)' : n.source === 'outlook' ? 'Email (Outlook)' : n.source === 'chrome_extension' ? 'Email' : 'Note');
-    var who = n.contact_person ? (n.direction === 'out' ? 'to ' : 'from ') + n.contact_person : (n.email_from ? 'from ' + n.email_from : (n.direction === 'out' ? 'from us' : ''));
-    var facts = [];
-    if(n.promised_date || n.promised_amount) facts.push('Promised' + (n.promised_amount ? ' ' + money(n.promised_amount) : '') + (n.promised_date ? ' by ' + fmt(n.promised_date) : ''));
-    if(n.dispute_reason) facts.push('Dispute: ' + n.dispute_reason);
-    if(n.suggested_action) facts.push('Next step: ' + n.suggested_action);
-    var tag = n.invoice && n.invoice.invoice_number ? n.invoice.invoice_number : '';
-    return '<li class="cl-note tone-' + (NOTE_TONE[n.category] || 'ok') + '">'
-      + '<div class="cl-note-top"><span class="cl-ch">' + escapeHtml(ch) + '</span>' + (who ? '<span class="cl-who">' + escapeHtml(who) + '</span>' : '')
-        + '<span class="cl-when">' + fmtDateTime(n.occurred_at) + '</span></div>'
-      + '<div class="cl-tags">' + (n.category && n.category !== 'other' ? '<span class="cl-tag cat">' + escapeHtml(NOTE_CATEGORY_LABEL[n.category] || n.category) + '</span>' : '') + (tag ? '<span class="cl-tag">' + escapeHtml(tag) + '</span>' : '') + (n.ai_model ? '<span class="cl-tag dim">AI summary, reviewed</span>' : '') + '</div>'
-      + '<div class="cl-text">' + clText(n.summary) + '</div>'
-      + ((n.key_points || []).length ? '<ul class="key-points">' + n.key_points.map(function(k){ return '<li>' + escapeHtml(k) + '</li>'; }).join('') + '</ul>' : '')
-      + (facts.length ? '<div class="note-facts">' + facts.map(function(f){ return '<div>' + escapeHtml(f) + '</div>'; }).join('') + '</div>' : '')
-      + (n.email_subject ? '<div class="cl-sub">Subject: ' + escapeHtml(n.email_subject) + '</div>' : '')
-      + (n.file_path ? '<div class="cl-file-row"><button class="linkish" data-note-file="' + escapeHtml(n.id) + '">' + escapeHtml(n.file_name || 'Attached file') + '</button>' + (n.file_size ? ' <span class="cl-sub">' + clFileSize(n.file_size) + '</span>' : '') + '</div>' : '')
-      + (manual ? '<div class="cl-note-act"><button class="linkish" data-note-edit="' + escapeHtml(n.id) + '">Edit</button><button class="linkish" data-note-rm="' + escapeHtml(n.id) + '">Remove</button></div>' : '')
-      + '</li>';
+  // Edit, Remove and the file link for notes logged by hand; other items in the feed are read-only.
+  function caseActExtra(i){
+    if(i.ref !== 'case_notes') return '';
+    var m = i.meta || {}, out = '';
+    if(m.file_path) out += '<div class="act-file"><button class="linkish" data-note-file="' + escapeHtml(i.refId) + '">' + escapeHtml(m.file_name || 'Attached file') + '</button>' + (m.file_size ? ' <span class="act-sub">' + clFileSize(m.file_size) + '</span>' : '') + '</div>';
+    if(!m.note_source || m.note_source === 'manual') out += '<div class="act-act"><button class="linkish" data-note-edit="' + escapeHtml(i.refId) + '">Edit</button><button class="linkish" data-note-rm="' + escapeHtml(i.refId) + '">Remove</button></div>';
+    return out;
   }
+  // The case page's Activity: one feed of everything for this customer, with "Add a note" on top.
   function caseNotesHtml(c){
-    var q = clState.noteQ.toLowerCase(), chf = clState.noteCh;
-    var chOf = function(n){ return n.channel || (n.source && n.source !== 'manual' ? 'email' : 'other'); };
-    var shown = clState.notes.filter(function(n){
-      if(chf && chOf(n) !== chf) return false;
-      if(!q) return true;
-      return [n.summary, n.contact_person, n.email_from, n.email_subject, n.file_name, n.invoice && n.invoice.invoice_number, NOTE_CATEGORY_LABEL[n.category]].join(' ').toLowerCase().indexOf(q) >= 0;
+    var editing = clState.noteForm && clState.noteForm.id;
+    var feed = actFeedHtml('case', clState.feed, {
+      empty: 'No activity yet.',
+      extra: caseActExtra,
+      replace: function(i){
+        if(!(editing && i.ref === 'case_notes' && i.refId === editing)) return '';
+        var n = clState.notes.filter(function(x){ return x.id === editing; })[0];
+        return n ? '<li class="act-ev editing">' + caseNoteFormHtml(c, n) + '</li>' : '';
+      }
     });
-    var present = {}; clState.notes.forEach(function(n){ present[chOf(n)] = (present[chOf(n)] || 0) + 1; });
-    var filters = clState.notes.length > 3 ? '<div class="cl-filters"><input type="search" placeholder="Search notes" value="' + escapeHtml(clState.noteQ) + '" data-note-q aria-label="Search notes">'
-      + '<select data-note-ch aria-label="Show notes from"><option value="">All (' + clState.notes.length + ')</option>' + Object.keys(NOTE_CHANNEL).filter(function(k){ return present[k]; }).map(function(k){ return '<option value="' + k + '"' + (k === chf ? ' selected' : '') + '>' + escapeHtml(NOTE_CHANNEL[k]) + ' (' + present[k] + ')</option>'; }).join('') + '</select></div>' : '';
-    return '<section class="cl-sec" id="caseNotes"><div class="cl-head"><h3>Notes and contact log</h3>' + (clState.noteForm === null ? '<button class="btn sm" data-note-new>Add a note</button>' : '') + '</div>'
-      + '<p class="cl-hint">Log calls, emails from addresses that aren’t connected, text or chat messages, letters, meetings and documents. Emails summarised in Gmail appear here too.</p>'
+    return '<section class="cl-sec" id="caseActivity"><div class="cl-head"><h3>Activity</h3>' + (clState.noteForm === null ? '<button class="btn sm" data-note-new>Add a note</button>' : '') + '</div>'
+      + '<p class="cl-hint">Everything on this account in one place: emails summarised in Gmail or Outlook, Xero, letters and statements from DebtJet, and notes you log by hand (calls, messages, letters, meetings and documents).</p>'
       + (clState.noteForm !== null && !clState.noteForm.id ? caseNoteFormHtml(c, {}) : '')
-      + filters
-      + (shown.length ? '<ul class="cl-notes">' + shown.map(function(n){ return clState.noteForm && clState.noteForm.id === n.id ? '<li class="cl-note editing">' + caseNoteFormHtml(c, n) + '</li>' : caseNoteItemHtml(n); }).join('') + '</ul>'
-        : '<p class="empty-note">' + (clState.notes.length ? 'No notes match.' : 'No notes yet.') + '</p>')
-      + '</section>';
+      + feed + '</section>';
   }
 
   async function caseSaveNote(c, box){
@@ -203,7 +188,6 @@
     else { Object.assign(row, { org_id: currentOrg.id, case_id: c.id, debtor_id: c.debtor.id, source: 'manual', created_by: session.user.id }); r = await sb.from('case_notes').insert(row); }
     if(r.error){ btn.disabled = false; toast('Could not save the note: ' + r.error.message); return; }
     if(oldPath && (file || row.file_path === null)) await sb.storage.from('case-files').remove([oldPath]);
-    if(!old) await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'note_added', title: 'Note: ' + NOTE_CHANNEL[row.channel] + (row.contact_person ? (row.direction === 'out' ? ' to ' : ' from ') + row.contact_person : ''), body: text.slice(0, 140) + (text.length > 140 ? '…' : ''), occurred_at: when, created_by: session.user.id });
     clState.noteForm = null;
     toast(old ? 'Note updated.' : 'Note added.');
     await caseLogRefresh(c.id);
@@ -251,9 +235,9 @@
     await loadCases(); renderDashboard(); renderCasesTable(currentCaseFilter || 'all');
     await openCase(caseId);
   }
-  function caseLogMount(c, notes){
-    clState.notes = notes || [];
-    if(clState.caseId !== c.id){ clState.noteForm = null; clState.noteQ = ''; clState.noteCh = ''; clState.payOpen = false; }
+  function caseLogMount(c, notes, feed){
+    clState.notes = notes || []; clState.feed = feed || [];
+    if(clState.caseId !== c.id){ clState.noteForm = null; clState.payOpen = false; delete actState['case']; }
     clState.caseId = c.id;
     caseLogRender(c);
     var root = document.getElementById('detailView');
@@ -274,11 +258,5 @@
     root.addEventListener('change', function(e){
       var nf = e.target.closest && e.target.closest('[data-note-form]');
       if(nf && (e.target.matches('[data-nf="category"]') || e.target.matches('[data-nf="channel"]'))) caseNoteFormSync(nf);
-      if(e.target.matches && e.target.matches('[data-note-ch]')){ clState.noteCh = e.target.value; var cc = cases.filter(function(x){ return x.id === clState.caseId; })[0]; if(cc) caseLogRender(cc); }
-    });
-    root.addEventListener('input', function(e){
-      if(!e.target.matches || !e.target.matches('[data-note-q]')) return;
-      clState.noteQ = e.target.value; var cc = cases.filter(function(x){ return x.id === clState.caseId; })[0]; if(!cc) return;
-      var pos = e.target.selectionStart; caseLogRender(cc); var q = root.querySelector('[data-note-q]'); if(q){ q.focus(); q.setSelectionRange(pos, pos); }
     });
   }

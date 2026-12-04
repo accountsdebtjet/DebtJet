@@ -5,6 +5,7 @@ The app is plain JavaScript with no build step. `index.html` loads these files *
 | File | What's in it |
 |---|---|
 | `core.js` | Supabase client, app state, screens, sign-in, start-up, data loading, formatting helpers |
+| `activity.js` | One activity feed for the whole app (from the `activity_feed` view): source marks, quote brackets, days that fold, filter chips and search |
 | `cases.js` | Dashboard, Debtors & Cases, contact cards (ABN check), case detail |
 | `case-log.js` | Case detail: payments logged by hand (record, remove with undo) and the notes & contact log (any channel, optional file) |
 | `shell.js` | DebtJet dialog (`djAsk`), paragraph editor, floating toolbar, Insert panel, Style dock |

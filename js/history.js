@@ -5,7 +5,6 @@
 
   /* ---------- History & correspondence panel (Account Statements + Letters of Demand) ---------- */
   var HIST_CHANNEL = { email:'Email', phone:'Phone call', sms:'SMS', letter:'Letter', meeting:'Meeting', portal:'Debtor portal', other:'Other' };
-  var HIST_ICON = { email:'✉', phone:'☎', sms:'💬', letter:'📄', meeting:'👥', portal:'🌐', other:'•', note:'📝', charge:'%', statement:'🧾', event:'•' };
   var histState = {};   // per panel: { debtorIds, items, filter, limit, loading, key }
   var corrLogMissing = false;
   function histPrefOpen(panel){ try { var v = localStorage.getItem('dj.hist.' + panel); return v === null ? true : v === '1'; } catch(e){ return true; } }
@@ -15,9 +14,6 @@
     el.open = histPrefOpen(panel);
     el.addEventListener('toggle', function(){ histSavePref(panel, el.open); if(el.open) loadHistory(panel, (histState[panel] || {}).debtorIds || [], true); });
     el.addEventListener('click', function(e){
-      var f = e.target.getAttribute('data-hfilter');
-      if(f){ histState[panel].filter = f; renderHistory(panel); return; }
-      if(e.target.getAttribute('data-hmore')){ histState[panel].limit += 40; renderHistory(panel); return; }
       if(e.target.getAttribute('data-hlog')){ toggleLogForm(panel, true); return; }
       if(e.target.getAttribute('data-hcancel')){ toggleLogForm(panel, false); return; }
       if(e.target.getAttribute('data-hsave')){ saveLogEntry(panel); return; }
@@ -38,56 +34,16 @@
     document.querySelector('#hist-' + panel + ' .hist-who').textContent = names.length ? '· ' + names.join(' + ') : '';
     if(document.getElementById('hist-' + panel).open) loadHistory(panel, debtorIds); else { st.items = []; renderHistory(panel); }
   }
+  // History now reads the shared activity feed (the activity_feed view), the same data the case page shows.
   async function loadHistory(panel, debtorIds, force){
     var st = histState[panel] = histState[panel] || { filter: 'all', limit: 40, items: [], debtorIds: debtorIds };
     if(!debtorIds.length){ st.items = []; renderHistory(panel); return; }
     if(st.loadedKey === st.key && !force && st.items.length) { renderHistory(panel); return; }
     var myKey = st.key; st.loading = true; renderHistory(panel);
-    var cs = await sb.from('cases').select('id, debtor_id').in('debtor_id', debtorIds);
-    var caseIds = (cs.data || []).map(function(c){ return c.id; });
-    var caseDebtor = {}; (cs.data || []).forEach(function(c){ caseDebtor[c.id] = c.debtor_id; });
-    var none = Promise.resolve({ data: [] });
-    var res = await Promise.all([
-      sb.from('case_notes').select('id, debtor_id, case_id, invoice_id, category, summary, source, email_subject, email_from, occurred_at').in('debtor_id', debtorIds).order('occurred_at', { ascending: false }).limit(200),
-      caseIds.length ? sb.from('letters').select('id, case_id, type, subject, send_via, status, sent_at, created_at').in('case_id', caseIds).limit(200) : none,
-      caseIds.length ? sb.from('case_events').select('id, case_id, event_type, title, body, occurred_at').in('case_id', caseIds).limit(200) : none,
-      sb.from('statements').select('id, title, recipient_name, total_amount, generated_at, debtor_ids, totals, status, sent_at, sent_via, sent_to').overlaps('debtor_ids', debtorIds).limit(100),
-      sb.from('correspondence_log').select('*').in('debtor_id', debtorIds).order('occurred_at', { ascending: false }).limit(200)
-    ]);
+    var res = await actLoad({ debtorIds: debtorIds, limit: 400 });
     if(st.key !== myKey) return;   // selection changed while loading
-    corrLogMissing = !!(res[4].error && /correspondence_log/.test(res[4].error.message || ''));
-    var invNo = {}; stmtInvoices.forEach(function(i){ invNo[i.id] = i.invoice_number; });
-    var items = [];
-    (res[0].data || []).forEach(function(n){
-      var viaEmail = n.source !== 'manual';
-      items.push({ at: n.occurred_at, dir: viaEmail ? 'in' : 'internal', kind: viaEmail ? 'email' : 'note', debtor: n.debtor_id,
-        title: (viaEmail ? 'Email received' : 'Note') + ' · ' + (NOTE_CATEGORY_LABEL[n.category] || 'Note'),
-        body: n.summary, sub: n.email_subject ? 'Subject: ' + n.email_subject : '', inv: n.invoice_id ? invNo[n.invoice_id] : null, tone: NOTE_TONE[n.category] || '' });
-    });
-    (res[1].data || []).forEach(function(l){
-      items.push({ at: l.sent_at || l.created_at, dir: 'out', kind: 'letter', debtor: caseDebtor[l.case_id], contact: l.status === 'sent',
-        title: (TPL_LABEL[l.type] || 'Letter') + (l.status === 'sent' ? ' sent' : ' (' + l.status + ')'), body: l.subject || '', sub: l.send_via ? 'Sent via ' + l.send_via : '' });
-    });
-    (res[2].data || []).forEach(function(e){
-      if(e.event_type === 'letter_sent') return;  // already shown from letters
-      var portal = /^portal_/.test(e.event_type);
-      items.push({ at: e.occurred_at, dir: portal ? 'in' : 'internal', kind: portal ? 'portal' : 'event', debtor: caseDebtor[e.case_id], title: e.title, body: e.body || '' });
-    });
-    (res[3].data || []).forEach(function(s){
-      items.push({ at: s.generated_at, dir: 'internal', kind: 'statement', title: 'Statement prepared' + (s.totals && s.totals.number ? ' · ' + s.totals.number : ''), body: s.recipient_name + ' · amount due ' + money(s.total_amount) });
-      if(s.status === 'sent' && s.sent_at) items.push({ at: s.sent_at, dir: 'out', kind: 'statement', title: 'Statement sent' + (s.totals && s.totals.number ? ' · ' + s.totals.number : '') + (s.sent_via ? ' · ' + (SENT_VIA[s.sent_via] || s.sent_via) : ''), body: s.recipient_name + (s.sent_to ? ' · to ' + s.sent_to : '') + ' · amount due ' + money(s.total_amount) });
-    });
-    (res[4].data || []).forEach(function(c){
-      items.push({ id: c.id, at: c.occurred_at, dir: c.direction, kind: c.channel, debtor: c.debtor_id, contact: c.direction === 'out' && c.counts_as_contact, logged: true,
-        title: (c.direction === 'in' ? 'Received' : c.direction === 'out' ? 'Sent' : 'Internal') + ' · ' + (HIST_CHANNEL[c.channel] || c.channel) + (c.subject ? ' · ' + c.subject : ''), body: c.summary, inv: c.invoice_id ? invNo[c.invoice_id] : null, mine: c.created_by === session.user.id });
-    });
-    Object.keys(chargeDecisions).forEach(function(invId){
-      var inv = stmtInvoices.filter(function(i){ return i.id === invId; })[0]; if(!inv || debtorIds.indexOf(inv.debtor_id) < 0) return;
-      var d = chargeDecisions[invId];
-      items.push({ at: d.decided_at, dir: 'internal', kind: 'charge', debtor: inv.debtor_id, title: d.decision === 'waive' ? 'Interest & fees waived' : 'Interest & fees approved', body: d.reason || '', inv: inv.invoice_number });
-    });
-    items.sort(function(a, b){ return String(b.at).localeCompare(String(a.at)); });
-    st.items = items; st.loading = false; st.loadedKey = myKey;
+    corrLogMissing = false;
+    st.items = res.items; st.loading = false; st.loadedKey = myKey;
     renderHistory(panel);
   }
   function contactCounts(items){
@@ -104,35 +60,16 @@
     var cc = contactCounts(st.items);
     var over = cc.wk >= 3 || cc.mo >= 10;
     el.querySelector('.hist-count').innerHTML = '<span class="hist-contacts'+(over ? ' over' : '')+'" title="ACCC/ASIC Debt collection guideline: no more than 3 contacts a week or 10 a month">Contacts: '+cc.wk+' in 7 days · '+cc.mo+' in 30 days</span>';
-    var f = st.filter;
-    var shown = st.items.filter(function(i){ return f === 'all' || (f === 'in' && i.dir === 'in') || (f === 'out' && i.dir === 'out') || (f === 'internal' && i.dir === 'internal'); });
     var multi = st.debtorIds.length > 1;
-    var dname = function(id){ var d = stmtDebtors.filter(function(x){ return x.id === id; })[0]; return d ? d.name : ''; };
-    var chips = [['all','All'],['in','Received'],['out','Sent'],['internal','Internal']].map(function(c){
-      var n = c[0] === 'all' ? st.items.length : st.items.filter(function(i){ return i.dir === c[0]; }).length;
-      return '<button type="button" class="chip'+(f === c[0] ? ' on' : '')+'" data-hfilter="'+c[0]+'">'+c[1]+' ('+n+')</button>';
-    }).join('');
-    var lastDay = '';
-    var list = shown.slice(0, st.limit).map(function(i){
-      var day = new Date(i.at).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-      var head = day !== lastDay ? '<div class="hist-day">'+escapeHtml(day)+'</div>' : ''; lastDay = day;
-      return head + '<div class="hist-item '+i.dir+(i.tone ? ' tone-' + i.tone : '')+'">'
-        + '<span class="hist-ico" aria-hidden="true">'+(HIST_ICON[i.kind] || '•')+'</span>'
-        + '<div class="hist-main"><div class="hist-title">'+escapeHtml(i.title)
-        +   (i.inv ? ' <span class="hist-inv">'+escapeHtml(i.inv)+'</span>' : '')
-        +   (multi && i.debtor ? ' <span class="hist-sub">· '+escapeHtml(dname(i.debtor))+'</span>' : '')
-        +   (i.contact ? ' <span class="hist-tag">counts as contact</span>' : '') + '</div>'
-        +   (i.body ? '<div class="hist-text">'+escapeHtml(i.body)+'</div>' : '')
-        +   (i.sub ? '<div class="hist-sub">'+escapeHtml(i.sub)+'</div>' : '') + '</div>'
-        + '<span class="hist-time">'+escapeHtml(new Date(i.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }))
-        +   (i.logged && i.mine ? '<button type="button" class="linkbtn" data-hdel="'+escapeHtml(i.id)+'" title="Delete this entry">Delete</button>' : '') + '</span></div>';
-    }).join('');
-    body.innerHTML = '<div class="hist-tools"><div class="hist-chips">'+chips+'</div>'
-      + '<button type="button" class="btn sm" data-hlog="1"'+(corrLogMissing ? ' disabled title="Needs the correspondence_log database update"' : '')+'>+ Log correspondence</button></div>'
-      + '<div class="hist-form" hidden></div>'
-      + (corrLogMissing ? '<div class="fine">Logging calls and letters by hand switches on once the correspondence_log database update is approved.</div>' : '')
-      + (shown.length ? '<div class="hist-list">'+list+'</div>' : '<div class="empty-note">Nothing here yet.</div>')
-      + (shown.length > st.limit ? '<button type="button" class="linkbtn" data-hmore="1">Show more ('+(shown.length - st.limit)+')</button>' : '');
+    var dname = function(id){ var d = stmtDebtors.filter(function(x){ return x.id === id; })[0] || (cases.filter(function(c){ return c.debtor.id === id; })[0] || {}).debtor; return d ? d.name : ''; };
+    var feed = actFeedHtml('hist-' + panel, st.items, {
+      compact: true, empty: 'Nothing here yet.',
+      debtorName: multi ? dname : null,
+      extra: function(i){ return i.ref === 'correspondence_log' && i.actor === session.user.id ? '<div class="act-act"><button type="button" class="linkish" data-hdel="' + escapeHtml(i.refId) + '" title="Delete this entry">Delete</button></div>' : ''; }
+    });
+    body.innerHTML = '<div class="hist-tools"><span class="fine">Calls, emails, letters, statements, Xero and portal activity for ' + (multi ? 'these customers' : 'this customer') + '.</span>'
+      + '<button type="button" class="btn sm" data-hlog="1">+ Log correspondence</button></div>'
+      + '<div class="hist-form" hidden></div>' + feed;
   }
   function toggleLogForm(panel, open){
     var el = document.getElementById('hist-' + panel), form = el.querySelector('.hist-form');
