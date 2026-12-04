@@ -37,7 +37,7 @@ async def main():
         check('Old duplicate note event' not in t, 'Old note_added events are not shown twice')
         # Source marks
         check(await pg.locator(A + ' .act-mk img[src*="debtjet-mark"]').count() >= 1, 'DebtJet items carry the DebtJet mark')
-        check(await pg.locator(A + ' .act-mk img[src*="xero-midnight"]').count() >= 1, 'Xero items carry the official Xero logo')
+        check(await pg.locator(A + ' .act-mk img[src*="xero-logo-blue"]').count() >= 1, 'Xero items carry the official blue Xero logo')
         check(await pg.locator(A + ' .act-mk.bare img[src*="xero"]').count() >= 1, 'Partner logos stand alone (no box around them)')
         check(await pg.locator(A + ' .act-mk[title="Calls"] svg').count() >= 1, 'Phone notes show a phone mark')
         check(await pg.locator(A + ' img[src*="gmail" i], ' + A + ' img[alt*="Gmail"]').count() == 0, 'No Google logo is drawn')
@@ -75,7 +75,7 @@ async def main():
         check(over <= 1, 'Activity fits a narrow screen', over)
         await pg.locator(A).screenshot(path=os.path.join(OUT,'run54_narrow.png'))
         await pg.emulate_media(color_scheme='dark'); await pg.set_viewport_size({'width':1400,'height':1000}); await pg.wait_for_timeout(300)
-        check(await pg.evaluate("getComputedStyle(document.querySelector('#caseActivity img.act-xero.lg-dark')).display") != 'none', 'Dark mode uses the white Xero logo')
+        check(await pg.evaluate("getComputedStyle(document.querySelector('#caseActivity .act-mk img.act-xero')).display") != 'none', 'Blue Xero logo shows in dark mode too')
         await pg.locator(A).screenshot(path=os.path.join(OUT,'run54_dark.png'))
         await pg.emulate_media(color_scheme='light')
         # History & correspondence panel: same feed, compact, with contact counts and the log form

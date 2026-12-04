@@ -4,6 +4,7 @@ These are official files from each company's brand pages, supplied by DebtJet. T
 
 | File | Where it shows |
 | --- | --- |
+| `xero-logo-blue.svg` | Xero, both themes: source mark in the activity feed. Converted to SVG from Xero's official `xero-logo-hires-RGB.pdf` (supplied by DebtJet, 4 Dec 2026); colours, shape and clear space unchanged |
 | `xero-midnight.svg` | Xero, light theme: "Invoices from" bar and Integrations card |
 | `xero-white.svg` | Xero, dark theme |
 | `quickbooks-dark-text.webp` | QuickBooks preferred logo, light theme |

@@ -37,7 +37,7 @@
   function actMarkHtml(k, cls){
     cls = cls || 'act-mk';
     if(k === 'debtjet') return '<span class="' + cls + '" title="DebtJet"><img src="assets/brand/debtjet-mark.png" alt="DebtJet" class="act-dj"></span>';
-    if(k === 'xero') return '<span class="' + cls + ' bare" title="Xero"><img src="assets/logos/xero-midnight.svg" alt="Xero" class="act-xero lg-light"><img src="assets/logos/xero-white.svg" alt="Xero" class="act-xero lg-dark"></span>';
+    if(k === 'xero') return '<span class="' + cls + ' bare" title="Xero"><img src="assets/logos/xero-logo-blue.svg" alt="Xero" class="act-xero"></span>';
     if(k === 'quickbooks') return '<span class="' + cls + ' bare" title="QuickBooks"><img src="assets/logos/quickbooks-dark-text.webp" alt="QuickBooks" class="act-qb lg-light"><img src="assets/logos/quickbooks-white-text.webp" alt="QuickBooks" class="act-qb lg-dark"></span>';
     var icon = k === 'gmail' || k === 'outlook' ? 'email' : k;
     return '<span class="' + cls + '" title="' + escapeHtml(ACT_MARK_LABEL[k] || 'Note') + '">' + actSvg(icon, 16) + '</span>';

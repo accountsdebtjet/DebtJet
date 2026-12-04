@@ -1459,7 +1459,7 @@
   .act-chip.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600;}  /* light fill keeps partner logos readable */
   .act-cmk{display:inline-flex;align-items:center;color:inherit;}
   .act-cmk img.act-dj{width:15px;height:15px;}
-  .act-cmk img.act-xero{height:9px;width:auto;}
+  .act-cmk img.act-xero{width:20px;height:20px;margin:-3px -2px;}
   .act-cmk img.act-qb{height:10px;width:auto;}
   .act-search{height:30px;width:200px;max-width:100%;border:1px solid var(--border-strong);border-radius:6px;padding:0 10px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;}
   .act-day > summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:14px 0 6px;border-bottom:1px solid var(--border-strong);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);}
@@ -1474,7 +1474,7 @@
   .act-mk{width:44px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);}
   .act-mk.bare{border-color:transparent;background:transparent;}  /* partner logos stand alone, never inside a shape */
   .act-mk img.act-dj{width:20px;height:20px;}
-  .act-mk img.act-xero{width:34px;height:auto;}
+  .act-mk img.act-xero{width:34px;height:34px;}  /* the file includes Xero's clear space */
   .act-mk img.act-qb{width:42px;height:auto;}
   .act-main{flex:1;min-width:0;}
   .act-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;font-size:14px;}
@@ -1503,14 +1503,14 @@
   .act-feed.compact .act-mk{width:36px;height:24px;border-radius:6px;}
   .act-feed.compact .act-mk svg{width:14px;height:14px;}
   .act-feed.compact .act-mk img.act-dj{width:16px;height:16px;}
-  .act-feed.compact .act-mk img.act-xero{width:28px;}
+  .act-feed.compact .act-mk img.act-xero{width:28px;height:28px;}
   .act-feed.compact .act-mk img.act-qb{width:34px;}
   .act-feed.compact .act-hd{font-size:13px;}
   .act-feed.compact .act-q{font-size:12.5px;margin-top:4px;}
   .act-feed.compact .act-day > summary{padding-top:10px;}
   @media (max-width:640px){
     .act-mk{width:34px;}
-    .act-mk img.act-xero{width:28px;} .act-mk img.act-qb{width:32px;}
+    .act-mk img.act-xero{width:30px;height:30px;} .act-mk img.act-qb{width:32px;}
     .act-tm{margin-left:0;width:100%;}
     .act-search{width:100%;}
   }
