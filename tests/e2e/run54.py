@@ -61,6 +61,14 @@ async def main():
         await pg.evaluate("openCase(%r)" % cid); await pg.wait_for_timeout(700)
         check(not await pg.evaluate("document.querySelector('#caseActivity details.act-day[data-act-day=\"2026-11-28\"]').open"), 'A folded day stays folded after the page refreshes')
         await pg.click(A + ' details.act-day[data-act-day="2026-11-28"] > summary'); await pg.wait_for_timeout(200)
+        # Open all / Fold all, remembered
+        await pg.click(A + ' [data-act-all="1"]'); await pg.wait_for_timeout(300)
+        check(await pg.evaluate("[...document.querySelectorAll('#caseActivity details.act-day')].every(d=>d.open)"), 'Open all opens every day')
+        await pg.click(A + ' [data-act-all="0"]'); await pg.wait_for_timeout(300)
+        check(await pg.evaluate("[...document.querySelectorAll('#caseActivity details.act-day')].every(d=>!d.open)"), 'Fold all folds every day')
+        await pg.evaluate("openCase(%r)" % cid); await pg.wait_for_timeout(700)
+        check(await pg.evaluate("[...document.querySelectorAll('#caseActivity details.act-day')].every(d=>!d.open)"), 'Folded days stay folded after a refresh')
+        await pg.click(A + ' [data-act-all="1"]'); await pg.wait_for_timeout(300)
         # Chips and search
         await pg.click(A + ' [data-act-src="xero"]'); await pg.wait_for_timeout(200)
         marks = await pg.evaluate("[...document.querySelectorAll('#caseActivity .act-list .act-mk')].map(m=>m.title)")

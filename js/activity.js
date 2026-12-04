@@ -189,9 +189,11 @@
       + '<button type="button" class="act-chip' + (!st.src ? ' on' : '') + '" data-act-src="" aria-pressed="' + !st.src + '">All <span>' + st.items.length + '</span></button>'
       + order.map(function(k){ return '<button type="button" class="act-chip' + (st.src === k ? ' on' : '') + '" data-act-src="' + k + '" aria-pressed="' + (st.src === k) + '">' + actMarkHtml(k, 'act-cmk') + escapeHtml(ACT_MARK_LABEL[k]) + ' <span>' + counts[k] + '</span></button>'; }).join('')
       + '</div>' : '';
+    var nDays = {}; st.items.forEach(function(i){ nDays[actDayKey(i.at)] = 1; });
+    var fold = Object.keys(nDays).length > 1 ? '<span class="act-fold"><button type="button" class="linkish" data-act-all="1">Open all</button><button type="button" class="linkish" data-act-all="0">Fold all</button></span>' : '';
     var search = st.items.length > 3 ? '<input type="search" class="act-search" data-act-q placeholder="Search activity" aria-label="Search activity" value="' + escapeHtml(st.q) + '">' : '';
     return '<div class="act-feed' + (st.opts.compact ? ' compact' : '') + '" data-act-feed="' + escapeHtml(key) + '">'
-      + (chips || search ? '<div class="act-tools">' + chips + search + '</div>' : '')
+      + (chips || search || fold ? '<div class="act-tools">' + chips + search + fold + '</div>' : '')
       + '<div class="act-list">' + actListHtml(key) + '</div></div>';
   }
   function actRefreshList(key){
@@ -223,6 +225,12 @@
         actRefreshList(key); return;
       }
       if((b = t.closest('[data-act-more]'))){ var q = b.parentNode, rest = q.querySelector('.act-rest'); if(rest) rest.hidden = false; b.remove(); return; }
+      if((b = t.closest('[data-act-all]')) && (key = keyOf(b)) && actState[key]){
+        // Open or fold every day shown. Each day's toggle event saves the choice (except while filtering).
+        var open = b.getAttribute('data-act-all') === '1';
+        Array.prototype.forEach.call(document.querySelectorAll('[data-act-feed="' + key + '"] details.act-day'), function(d){ d.open = open; });
+        return;
+      }
       if((b = t.closest('[data-act-showmore]')) && (key = keyOf(b)) && actState[key]){ actState[key].limit += 80; actRefreshList(key); }
     });
     document.addEventListener('input', function(e){

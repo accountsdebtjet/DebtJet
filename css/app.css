@@ -1461,6 +1461,7 @@
   .act-cmk img.act-dj{width:15px;height:15px;}
   .act-cmk img.act-xero{width:20px;height:20px;margin:-3px -2px;}
   .act-cmk img.act-qb{height:10px;width:auto;}
+  .act-fold{display:inline-flex;gap:12px;font-size:12.5px;white-space:nowrap;}
   .act-search{height:30px;width:200px;max-width:100%;border:1px solid var(--border-strong);border-radius:6px;padding:0 10px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;}
   .act-day > summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:14px 0 6px;border-bottom:1px solid var(--border-strong);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);}
   .act-day > summary::-webkit-details-marker{display:none;}
