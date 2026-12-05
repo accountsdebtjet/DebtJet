@@ -378,7 +378,7 @@
     }
     return '<section class="case-sum">'
       + '<div class="cs-top">'
-        + '<div class="cs-owing"><div class="cs-k">Total owing</div><div class="cs-big">' + money(total) + '</div>'
+        + '<div class="cs-owing"><div class="cs-k">Total owing</div><div class="cs-big"><span>' + money(total) + '</span></div>'
           + (interest || fees ? '<div class="cs-parts"><span>Invoices <b>' + money(principal) + '</b></span>' + (interest ? '<span>Interest <b>' + money(interest) + '</b></span>' : '') + (fees ? '<span>Fees <b>' + money(fees) + '</b></span>' : '') + '</div>' : '')
           + '<div class="cs-basis">' + basis + '</div></div>'
       + '</div>'
@@ -434,7 +434,7 @@
     letters:['Letters of Demand','Draft, preview and send recovery correspondence'],
     recovery:['Debt Recovery','Take an unpaid debt to your state’s tribunal or court, step by step'],
     statements:['Account Statements','Compile multi-invoice statements for one or more contacts'],
-    payments:['Payment Portal','Where and how debtors pay you'],
+    payments:['Payment details','Where and how customers pay you'],
     interest:['Interest & Fees','Rules, overdue invoices and what each will be charged'],
     portal:['Debtor Portal','Live preview of the self-service page your debtors see'],
     integrations:['Integrations','Connected accounting, email and calendar tools']

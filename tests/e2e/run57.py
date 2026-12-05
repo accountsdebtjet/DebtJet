@@ -23,6 +23,15 @@ async def main():
         cols = await pg.evaluate("[getComputedStyle(document.querySelector('.brand-name')).color, getComputedStyle(document.querySelector('.brand-name .jet')).color]")
         check(cols == ['rgb(255, 199, 44)', 'rgb(30, 111, 217)'], 'Logo: Debt yellow, Jet blue', cols)
         await pg.locator('.brand').screenshot(path=os.path.join(OUT, 'run57_brand.png'))
+        # Redesign phase 1: royal blue ink, no yellow swash on the active nav item, underline tabs, square chips
+        st = await pg.evaluate("""(()=>{ const a=document.querySelector('.nav-btn.active'), cs=getComputedStyle(a);
+          showView('interest'); setActiveNav('interest'); const seg=getComputedStyle(document.querySelector('.seg-btn.active'));
+          showView('cases'); setActiveNav('cases'); const ch=getComputedStyle(document.querySelector('#caseFilters .chip'));
+          return {ink:getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(), navbg:cs.backgroundImage, segBg:seg.backgroundColor, segLine:seg.borderBottomColor, chipR:ch.borderTopLeftRadius}; })()""")
+        check(st['ink'].upper() == '#1F3A93', 'Main colour is royal blue', st)
+        check(st['navbg'] == 'none', 'Active sidebar item has no yellow swash', st)
+        check(st['segBg'] in ('rgba(0, 0, 0, 0)', 'transparent') and st['segLine'] == 'rgb(30, 111, 217)', 'Interest & Fees tabs are underline tabs', st)
+        check(st['chipR'] == '2px', 'Filter chips are square', st)
         await pg.evaluate("xeroConnected=false; integrationRows=[]; renderSourceStates()")
         check((await pg.inner_text('#tbSrcAdd')).strip() == '+', 'Connect button is just "+"')
         check('Connect' in (await pg.get_attribute('#tbSrcAdd', 'aria-label') or ''), 'The "+" still says what it does to screen readers and on hover')

@@ -207,7 +207,7 @@
     return combRows;
   }
   var COMB_GREYS = ['#ffffff','#e6e6e6','#cccccc','#b3b3b3','#999999','#808080','#666666','#4d4d4d','#333333','#1a1a1a','#000000'];
-  var COMB_BRAND = [['#0B2A5B','Navy'],['#1E6FD9','Jet Blue'],['#FFC72C','Signal Yellow'],['#3F5170','Slate'],['#7DB6FA','Sky Blue']];
+  var COMB_BRAND = [['#1F3A93','Royal Blue'],['#0B2A5B','Navy'],['#1E6FD9','Jet Blue'],['#FFC72C','Signal Yellow'],['#3F5170','Slate'],['#7DB6FA','Sky Blue']];
   function colourField(attrs, value){
     var v = /^#[0-9a-f]{6}$/i.test(String(value)) ? String(value).toLowerCase() : '#000000';
     return '<span class="cpick"><button type="button" class="cpick-btn" data-cpick><span class="cpick-sw" style="background:' + v + '"></span><span class="cpick-hex">' + v.toUpperCase() + '</span></button>'

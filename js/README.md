@@ -14,7 +14,7 @@ The app is plain JavaScript with no build step. `index.html` loads these files *
 | `statements.js` | Account Statements data, filters, contact list |
 | `charges.js` | Charges engine: interest and fees under accepted terms only; evidence checks |
 | `statement-templates.js` | Statement templates, designer, model, renderer, preview, save, print |
-| `interest-fees.js` | Payment Portal, Interest & Fees, Post to Xero, Terms & rules, acceptance evidence |
+| `interest-fees.js` | Payment details, Interest & Fees, Post to Xero, Terms & rules, acceptance evidence |
 | `accounts.js` | Accounts tab (owing and sent), Quick find |
 | `history.js` | History & correspondence panel, Account Statements tabs |
 | `settings.js` | Connect/import and PDF modals, Settings, colour picker, long descriptions |

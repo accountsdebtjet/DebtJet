@@ -583,7 +583,7 @@
     var w = [];
     if(bankChangedRecently()) w.push({ level: 'stop', message: 'Your bank details were changed ' + fmtDateTime(orgPayment.bank_changed_at) + '. Check with the owner that this was them before sending any statement.' });
     if(stmtTplSettings && stmtTplSettings.sections.payment && !(orgPayment && ((orgPayment.show_bank && orgPayment.bsb) || (orgPayment.show_payid && orgPayment.payid) || (orgPayment.show_bpay && orgPayment.bpay_biller_code))))
-      w.push({ level: 'info', message: 'No payment details on this statement yet. Add your BSB and account number under Payment Portal.' });
+      w.push({ level: 'info', message: 'No payment details on this statement yet. Add your BSB and account number under Payment details.' });
     if(m && m.totals.disputed) w.push({ level: 'caution', message: 'Disputed invoices are shown but left out of the amount due, with no interest or fees.' });
     renderFlags(document.getElementById('stmtWarn'), w);
   }

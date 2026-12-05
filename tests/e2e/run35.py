@@ -40,7 +40,7 @@ async def main():
         await pg.evaluate("() => { var e=document.querySelector('[data-path=\"desc_mode\"]'); if(e){ e.value='below'; e.dispatchEvent(new Event('change',{bubbles:true})); e.dispatchEvent(new Event('input',{bubbles:true})); } }"); await pg.wait_for_timeout(500)
         print('fulldesc rows', await pg.eval_on_selector_all('#statementPaper .sd-fulldesc','e=>e.length'))
         await pg.click('[data-sch-open]'); await pg.wait_for_timeout(200); await pg.screenshot(path='h_sch.png')
-        await pg.click('[data-sch="3"]'); await pg.wait_for_timeout(400)
+        await pg.click('[data-sch="4"]'); await pg.wait_for_timeout(400)  # Teal: after royal blue, classic navy, Jet blue, Charcoal
         print('overdue colour', await pg.evaluate("getComputedStyle(document.querySelector('#statementPaper .sd-od')||document.body).color"))
         await pg.click('[data-stab="statement"]'); await pg.wait_for_timeout(500)
         await pg.screenshot(path='h_stmt.png')

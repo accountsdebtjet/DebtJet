@@ -439,8 +439,9 @@
   };
   // Ready-made colour schemes. Each says what its colours mean on the statement.
   var COLOUR_SCHEMES = [
-    { name: 'DebtJet navy', note: 'Navy headings and lines · red overdue', c: { accent:'#0b2a5b', heading:'#0b2a5b', th_bg:'#eef2f8', th_text:'#0b2a5b', border:'#d9e0ea', stripe:'#f6f8fb', overdue:'#b42318', paid:'#1f7a45', disputed:'#9a5b00' } },
-    { name: 'Jet blue', note: 'Blue accent · red overdue · green paid', c: { accent:'#1e6fd9', heading:'#0b2a5b', th_bg:'#e6eefa', th_text:'#0b2a5b', border:'#d6e0ee', stripe:'#f4f8fe', overdue:'#b42318', paid:'#1f7a45', disputed:'#9a5b00' } },
+    { name: 'DebtJet royal blue', note: 'Royal blue headings and lines · red overdue', c: { accent:'#1f3a93', heading:'#1f3a93', th_bg:'#eceffa', th_text:'#1f3a93', border:'#d9ddea', stripe:'#f6f7fc', overdue:'#b42318', paid:'#1f7a45', disputed:'#9a5b00' } },
+    { name: 'Classic navy', note: 'Navy headings and lines · red overdue', c: { accent:'#0b2a5b', heading:'#0b2a5b', th_bg:'#eef2f8', th_text:'#0b2a5b', border:'#d9e0ea', stripe:'#f6f8fb', overdue:'#b42318', paid:'#1f7a45', disputed:'#9a5b00' } },
+    { name: 'Jet blue', note: 'Blue accent · red overdue · green paid', c: { accent:'#1e6fd9', heading:'#1f3a93', th_bg:'#e6eefa', th_text:'#1f3a93', border:'#d6e0ee', stripe:'#f4f8fe', overdue:'#b42318', paid:'#1f7a45', disputed:'#9a5b00' } },
     { name: 'Charcoal', note: 'Black and grey, minimal · red overdue', c: { accent:'#111111', heading:'#111111', th_bg:'#f3f4f6', th_text:'#111111', border:'#e5e7eb', stripe:'#fafafa', overdue:'#b42318', paid:'#166534', disputed:'#92400e' } },
     { name: 'Teal', note: 'Teal accent · orange overdue (softer than red)', c: { accent:'#0f766e', heading:'#0f172a', th_bg:'#e6f4f2', th_text:'#0f3f3a', border:'#d5e7e4', stripe:'#f0fdfa', overdue:'#c2410c', paid:'#166534', disputed:'#92400e' } },
     { name: 'Burgundy', note: 'Burgundy accent · dark red overdue', c: { accent:'#7a1f2b', heading:'#2b2b2b', th_bg:'#f4ecec', th_text:'#7a1f2b', border:'#e3d6d6', stripe:'#fbf7f7', overdue:'#991b1b', paid:'#166534', disputed:'#92400e' } },
@@ -455,8 +456,8 @@
     setTimeout(placeInsPanel, 0);
     if(!D.ok()){ el.innerHTML = '<span class="sd-k">Style</span><span>Choose a template first.</span>'; return; }
     if(el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
-    var g = D.get, font = g('font'), size = Number(g('font_size')) || 11.5, acc = String(g('colors.accent') || '#0B2A5B');
-    var SW = ['#0B2A5B', '#1E6FD9', '#3F5170', '#111111', '#14703D', '#8A1C2C'];
+    var g = D.get, font = g('font'), size = Number(g('font_size')) || 11.5, acc = String(g('colors.accent') || '#1F3A93');
+    var SW = ['#1F3A93', '#1E6FD9', '#0B2A5B', '#3F5170', '#111111', '#14703D', '#8A1C2C'];
     var opt = function(list, cur){ return list.map(function(x){ return '<option value="'+escapeHtml(String(x[0]))+'"'+(String(x[0]) === String(cur) ? ' selected' : '')+'>'+escapeHtml(x[1])+'</option>'; }).join(''); };
     el.innerHTML = '<span class="sd-k">Style</span>'
       + '<label>Font <select data-dock="font">'+opt(FONT_OPTIONS.map(function(o){ return [o.name, o.name]; }), font)+'</select></label>'

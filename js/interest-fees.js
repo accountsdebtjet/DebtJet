@@ -1,9 +1,9 @@
 /* DebtJet: interest-fees.js
- * Payment Portal and Interest & Fees: overdue invoices, Post to Xero, Terms & rules, acceptance evidence.
+ * Payment details and Interest & Fees: overdue invoices, Post to Xero, Terms & rules, acceptance evidence.
  * Loaded by index.html in a fixed order; see js/README.md. Everything here shares one global scope.
  */
 
-  /* ---------- Payment Portal + Interest & Fees pages ---------- */
+  /* ---------- Payment details + Interest & Fees pages ---------- */
   function canEditPayments(){ return currentOrg && (currentOrg.role === 'owner' || currentOrg.role === 'admin'); }
   var chgFeesDraft = [];
   function renderPaymentsView(){

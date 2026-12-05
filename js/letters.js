@@ -260,7 +260,7 @@
     };
     var P = orgPayment;
     var payment = function(){
-      if(!P) return '<p class="ld-muted"><span class="ld-missing">Add your bank details under Payment Portal</span></p>';
+      if(!P) return '<p class="ld-muted"><span class="ld-missing">Add your bank details under Payment details</span></p>';
       var blocks = [];
       if(P.show_bank && P.bsb && P.account_number) blocks.push('<div><div class="k">Bank transfer</div><dl><dt>Account name</dt><dd>'+escapeHtml(P.account_name || '')+'</dd><dt>BSB</dt><dd>'+escapeHtml(P.bsb)+'</dd><dt>Account</dt><dd>'+escapeHtml(P.account_number)+'</dd><dt>Reference</dt><dd>'+escapeHtml(V.payment_reference)+'</dd></dl></div>');
       if(P.show_payid && P.payid) blocks.push('<div><div class="k">PayID</div><dl><dt>PayID</dt><dd>'+escapeHtml(P.payid)+'</dd><dt>Name</dt><dd>'+escapeHtml(P.account_name || '')+'</dd><dt>Reference</dt><dd>'+escapeHtml(V.payment_reference)+'</dd></dl></div>');
@@ -421,7 +421,7 @@
     } else if(ldTab === 'content-old'){
       var nOn = ldTpl.blocks.filter(function(b){ return !b.off; }).length;
       var fixedHint = function(b){ return b.type === 'table' ? 'Uses the “Amounts table” choice on Settings: ' + ({ per_invoice: 'one row per invoice', summary: 'totals only', none: 'hidden' }[st.table]) + '.'
-        : b.type === 'payment' ? 'Bank, PayID and BPAY details from the Payment Portal.' : b.type === 'paybox' ? 'Highlighted amount due, pay-by date and reference.' : b.type === 'divider' ? 'A line across the page.' : ''; };
+        : b.type === 'payment' ? 'Bank, PayID and BPAY details from Payment details.' : b.type === 'paybox' ? 'Highlighted amount due, pay-by date and reference.' : b.type === 'divider' ? 'A line across the page.' : ''; };
       box.innerHTML = '<label class="ld-field">Subject<input data-ld="subject" value="'+escapeHtml(ldTpl.subject || '')+'" maxlength="200" /></label>'
         + '<div class="ld-blocks-bar"><span>'+ldTpl.blocks.length+' sections · '+nOn+' in the letter</span><span><button type="button" class="linkbtn" data-ldexpand="all">Show all text</button> · <button type="button" class="linkbtn" data-ldexpand="none">Hide all</button></span></div>'
         + '<div class="ld-blocks">' + ldTpl.blocks.map(function(b, i){
