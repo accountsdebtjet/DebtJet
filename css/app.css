@@ -1106,6 +1106,11 @@
   body, button, input, select, textarea{font-family:var(--gs);}
   h1,h2,h3,.display,.brand-name,.kpi .value{font-family:var(--gs);letter-spacing:-0.02em;}
   .brand-name{font-weight:700;font-size:21px;}
+  /* Wordmark (5 Dec 2026): "Debt" in Signal Yellow, "Jet" in Jet Blue (lighter blue in dark mode). */
+  .brand-name{color:#FFC72C;}
+  .brand-name .jet{color:#1E6FD9;}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .brand-name .jet{color:#5B9BF5;} }
+  :root[data-theme="dark"] .brand-name .jet{color:#5B9BF5;}
   .hl{background:linear-gradient(100deg,transparent 1%,var(--hl) 3% 96%,transparent 98%) no-repeat 0 85%/100% 45%;padding:0 2px;}
 
   /* Shell */
