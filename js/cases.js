@@ -4,18 +4,8 @@
  */
 
   /* ---------- dashboard ---------- */
-  function renderDashboard(){
-    var od = 0, soon = 0;
-    cases.forEach(function(c){ (c.invoices || []).forEach(function(i){ var n = i.due_date ? daysPastDue(i.due_date) : 0; if(n > 0) od += i.outstanding; else if(n >= -7) soon += i.outstanding; }); });
-    var totalInterest = cases.reduce(function(s,c){ return s + c.interest; }, 0);
-    var rec = cases.filter(function(c){ return statusGroup(c.status) === 'recovery'; });
-    document.getElementById('kpiRow').innerHTML =
-      '<div class="kpi"><div class="label">Overdue</div><div class="value">'+money(od)+'</div><div class="delta">Across '+cases.length+' open case'+(cases.length===1?'':'s')+'</div></div>'+
-      '<div class="kpi"><div class="label">Due in the next 7 days</div><div class="value">'+money(soon)+'</div><div class="delta">Not overdue yet</div></div>'+
-      '<div class="kpi"><div class="label">Accrued interest</div><div class="value">'+money(totalInterest)+'</div><div class="delta">Under your Interest &amp; Fees rules</div></div>'+
-      '<div class="kpi"><div class="label">In recovery / tribunal</div><div class="value">'+rec.length+'</div><div class="delta">'+cases.filter(function(c){return c.status==='tribunal';}).length+' at tribunal</div></div>';
-    renderDashTimeline();
-  }
+  // The dashboard is drawn by js/dashboard.js (the date heading, Overdue / Next 30 days and the timeline).
+  function renderDashboard(){ renderDashTimeline(); }
 
   /* ---------- cases list ---------- */
   document.getElementById('caseFilters').innerHTML = [{key:'all',label:'All open'}].concat(STATUS_GROUPS).map(function(g,i){
@@ -424,7 +414,7 @@
   function showView(name){
     Array.prototype.forEach.call(document.querySelectorAll('.view'), function(v){ v.hidden = v.getAttribute('data-view') !== name; });
     document.getElementById('pageTitle').textContent = name === 'dashboard' ? dashTitle() : TITLES[name][0];
-    document.getElementById('pageSub').textContent = name === 'dashboard' ? dashSummary() : TITLES[name][1];
+    document.getElementById('pageSub').textContent = name === 'dashboard' ? '' : TITLES[name][1];
     document.getElementById('sidebar').classList.remove('open');
     window.scrollTo(0,0);
     if(name === 'recovery'){ renderRecoveryCaseOptions(); selectRecoveryCase(recState.caseId); }

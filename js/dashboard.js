@@ -1,39 +1,56 @@
 /* DebtJet: dashboard.js
- * The dashboard timeline: open invoices placed on a date scale that runs down the page, oldest debts at the top,
- * then a "Today" line, then what falls due soon. Two views: By customer (a customer appears in every band they
- * have invoices in, showing just that part) and By invoice (one tile per invoice). A band with more than
- * DASH_COMPACT_AT items switches from tiles to compact rows, so clients with hundreds of invoices stay readable.
+ * The dashboard: the date as the heading, Overdue and Next 30 days beside it, then a timeline of open invoices
+ * down the page: oldest debts at the top, a sun for Today, then what falls due. Bands are coloured by timing,
+ * 4 colours or an expanded 8 (saved per device). Two views: By customer (a customer appears in every band they
+ * have invoices in, with just that part) and By invoice. Tiles are small and flip over when clicked to show the
+ * detail and "Open case". A band with more than DASH_COMPACT_AT items shows compact rows instead of tiles.
+ * Each band folds (remembered per device); one button folds or opens them all.
  * Loaded by index.html after cases.js; see js/README.md.
  */
 
   var DASH_COMPACT_AT = 20;
-  var dashMode = (function(){ try { return localStorage.getItem('dj.dash.mode') === 'invoice' ? 'invoice' : 'customer'; } catch(e){ return 'customer'; } })();
+  function dashPref(k, d){ try { var v = localStorage.getItem('dj.dash.' + k); return v === null ? d : v; } catch(e){ return d; } }
+  function dashSetPref(k, v){ try { localStorage.setItem('dj.dash.' + k, v); } catch(e){} }
+  var dashMode = dashPref('mode', 'customer') === 'invoice' ? 'invoice' : 'customer';
+  var dashCols = dashPref('cols', '4') === '8' ? '8' : '4';
+  var dashFlipped = {};
 
   // Bands from the top of the page down. min/max are days past due (negative = not due yet).
-  var DASH_BANDS = [
-    { key: 'o90', label: '90+ days overdue', min: 90, max: Infinity, tone: 'crit' },
-    { key: 'o60', label: '60–89 days overdue', min: 60, max: 89, tone: 'warn' },
-    { key: 'o30', label: '30–59 days overdue', min: 30, max: 59, tone: 'warn' },
-    { key: 'o1', label: '1–29 days overdue', min: 1, max: 29, tone: 'ink' },
-    { key: 'f7', label: 'Due in the next 7 days', min: -7, max: 0, tone: 'faint', today: true },
-    { key: 'f30', label: 'Due in 8–30 days', min: -30, max: -8, tone: 'faint' },
-    { key: 'later', label: 'Due in more than 30 days', min: -Infinity, max: -31, tone: 'faint' }
-  ];
+  // tone is the colour class (dt-c-a … dt-c-h) the band, its scale dot, its tiles and its age-bar segment use.
+  var DASH_SCHEMES = {
+    '8': [
+      { key: 'a', label: '120+ days overdue', min: 120, max: Infinity, tone: 'a' },
+      { key: 'b', label: '90–119 days overdue', min: 90, max: 119, tone: 'b' },
+      { key: 'c', label: '60–89 days overdue', min: 60, max: 89, tone: 'c' },
+      { key: 'd', label: '30–59 days overdue', min: 30, max: 59, tone: 'd' },
+      { key: 'e', label: '1–29 days overdue', min: 1, max: 29, tone: 'e' },
+      { key: 'f', label: 'Due in the next 7 days', min: -7, max: 0, tone: 'f' },
+      { key: 'g', label: 'Due in 8–30 days', min: -30, max: -8, tone: 'g' },
+      { key: 'h', label: 'Due later', min: -Infinity, max: -31, tone: 'h' }
+    ],
+    '4': [
+      { key: 'r', label: '90+ days overdue', min: 90, max: Infinity, tone: 'b' },
+      { key: 'm', label: '30–89 days overdue', min: 30, max: 89, tone: 'd' },
+      { key: 'e', label: '1–29 days overdue', min: 1, max: 29, tone: 'e' },
+      { key: 'n', label: 'Not due yet', min: -Infinity, max: 0, tone: 'f' }
+    ]
+  };
+  function dashBands(){ return DASH_SCHEMES[dashCols]; }
+  function dashClosed(){ try { return JSON.parse(dashPref('closed.' + dashCols, '{}')) || {}; } catch(e){ return {}; } }
+  function dashSetClosed(c){ dashSetPref('closed.' + dashCols, JSON.stringify(c)); }
 
   function dashDays(due){ return due ? daysPastDue(due) : 0; }
   function dashShort(d){ return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }); }
-  // The dates a band covers, worked out from today.
+  // The two lines on the scale for a band: [first, second], e.g. ['6 Sep', '5 Nov'] or ['Before', '6 Sep'].
   function dashRange(b){
     var t = new Date(); t.setHours(0, 0, 0, 0);
-    function at(n){ var d = new Date(t); d.setDate(d.getDate() - n); return d; }
-    if(b.max === Infinity) return 'Before ' + dashShort(at(b.min - 1));
-    if(b.min === -Infinity) return 'After ' + dashShort(at(b.max + 1));
-    var from = at(b.max), to = at(b.min);
-    return dashShort(from) + (b.min === b.max ? '' : ' – ' + dashShort(to));
+    function at(n){ var d = new Date(t); d.setDate(d.getDate() - n); return dashShort(d); }
+    if(b.max === Infinity) return ['Before', at(b.min - 1)];
+    if(b.min === -Infinity) return b.max === 0 ? ['From', at(0)] : ['After', at(b.max + 1)];
+    return [at(b.max), at(b.min)];
   }
-  function dashBandOf(n){ for(var i = 0; i < DASH_BANDS.length; i++){ if(n >= DASH_BANDS[i].min && n <= DASH_BANDS[i].max) return DASH_BANDS[i]; } return DASH_BANDS[DASH_BANDS.length - 1]; }
+  function dashBandOf(n){ var B = dashBands(); for(var i = 0; i < B.length; i++){ if(n >= B[i].min && n <= B[i].max) return B[i]; } return B[B.length - 1]; }
   function dashAge(n){ return n > 1 ? n + ' days overdue' : n === 1 ? '1 day overdue' : n === 0 ? 'Due today' : n === -1 ? 'Due tomorrow' : 'Due in ' + (-n) + ' days'; }
-  function dashTone(n){ return n >= 90 ? 'crit' : n >= 30 ? 'warn' : n >= 1 ? 'ink' : 'faint'; }
 
   // Every open invoice with its case, customer and days past due.
   function dashItems(){
@@ -47,96 +64,140 @@
     return out;
   }
 
-  function dashTileInvoice(it){
-    var i = it.inv, c = it.c, k = dashTone(it.days);
-    return '<button type="button" class="dt-tile inv" data-dash-case="' + escapeHtml(c.id) + '">'
-      + '<span class="dt-t1"><b>' + escapeHtml(i.invoice_number || 'Invoice') + '</b><span class="dt-amt">' + money(it.amt) + '</span></span>'
-      + '<span class="dt-t2">' + escapeHtml(c.debtor.name || '—') + (c.debtor.state ? ' · ' + escapeHtml(c.debtor.state) : '') + '</span>'
-      + '<span class="dt-age ' + k + '">' + escapeHtml(dashAge(it.days)) + (i.due_date ? ' · due ' + escapeHtml(dashShort(new Date(i.due_date + 'T00:00:00'))) : '') + '</span></button>';
+  var DASH_FLIP = '<span class="dt-flipic" aria-hidden="true">&#x21BB;</span>';
+  var DASH_DOCS = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="7" y="3" width="13" height="16"/><path d="M4 7v14h12"/></svg>';
+
+  // One small tile: the front (name and amount) is a button that flips it; the back has the detail and Open case.
+  function dashCard(id, tone, front, back, caseId, label){
+    var f = !!dashFlipped[id];
+    return '<div class="dt-card dt-c-' + tone + (f ? ' flipped' : '') + '" data-dash-card="' + escapeHtml(id) + '"><div class="dt-inner">'
+      + '<button type="button" class="dt-face dt-front" data-dash-flip="' + escapeHtml(id) + '" aria-label="' + escapeHtml(label + '. Show details') + '"' + (f ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + front + '</button>'
+      + '<div class="dt-face dt-back"' + (f ? '' : ' aria-hidden="true"') + '>'
+      + '<button type="button" class="dt-back-main" data-dash-flip="' + escapeHtml(id) + '" aria-label="Turn back over"' + (f ? '' : ' tabindex="-1"') + '>' + back + '</button>'
+      + '<button type="button" class="dt-open" data-dash-case="' + escapeHtml(caseId) + '"' + (f ? '' : ' tabindex="-1"') + '>Open case &#x2192;</button></div>'
+      + '</div></div>';
   }
-  // A customer's part of one band, with a bar of all their open invoices (this band's in full colour).
-  function dashTileCustomer(g, bandKey){
-    var c = g.c, all = g.all, total = all.reduce(function(s, x){ return s + x.amt; }, 0);
-    // One segment per age band (oldest first); this band in full colour, the rest faded.
-    var bar = DASH_BANDS.map(function(bd){
+  function dashTileInvoice(it){
+    var i = it.inv, c = it.c, no = i.invoice_number || 'Invoice';
+    var front = '<b class="dt-name">' + escapeHtml(no) + '</b><span class="dt-amt">' + money(it.amt) + '</span><span class="dt-corner">' + DASH_FLIP + '</span>';
+    var back = '<span class="dt-line"><span>' + escapeHtml(c.debtor.name || '—') + '</span></span>'
+      + '<span class="dt-line"><span>' + (i.due_date ? 'Due ' + escapeHtml(dashShort(new Date(i.due_date + 'T00:00:00'))) : 'No due date') + '</span><b>' + escapeHtml(dashAge(it.days)) + '</b></span>';
+    return dashCard('i' + i.id, dashBandOf(it.days).tone, front, back, c.id, no + ', ' + money(it.amt) + ', ' + (c.debtor.name || ''));
+  }
+  // A customer's part of one band. Customers with more than one open invoice get a small age bar (all their debt
+  // by band, this band in full colour, the rest faded) and an invoice count under the flip icon.
+  function dashTileCustomer(g, bandKey, tone){
+    var c = g.c, all = g.all, n = g.items.length;
+    var bar = all.length > 1 ? '<span class="dt-bar" aria-hidden="true">' + dashBands().map(function(bd){
       var amt = all.filter(function(x){ return x.band === bd.key; }).reduce(function(s, x){ return s + x.amt; }, 0);
-      return amt > 0.004 ? '<span class="' + bd.tone + (bd.key === bandKey ? '' : ' dim') + '" style="flex:' + amt + '" title="' + escapeHtml(bd.label + ': ' + money(amt)) + '"></span>' : '';
+      return amt > 0.004 ? '<span class="dt-c-' + bd.tone + (bd.key === bandKey ? '' : ' dim') + '" style="flex:' + amt + '"></span>' : '';
+    }).join('') + '</span>' : '';
+    var front = '<b class="dt-name">' + escapeHtml(c.debtor.name || '—') + '</b><span class="dt-amt">' + money(g.amt) + '</span>' + bar
+      + '<span class="dt-corner">' + DASH_FLIP + (n > 1 ? '<span class="dt-count" title="' + n + ' invoices">' + DASH_DOCS + n + '</span>' : '') + '</span>';
+    var rows = n > 2 ? [g.items[0], null] : g.items;
+    var back = rows.map(function(x){
+      return x ? '<span class="dt-line"><span>' + escapeHtml(x.inv.invoice_number || 'Invoice') + '</span><b>' + money(x.amt) + '</b></span>'
+        : '<span class="dt-line"><span>+' + (n - 1) + ' more</span></span>';
     }).join('');
-    var n = g.items.length;
-    return '<button type="button" class="dt-tile cust" data-dash-case="' + escapeHtml(c.id) + '">'
-      + '<span class="dt-t1"><b>' + escapeHtml(c.debtor.name || '—') + '</b>' + (c.debtor.state ? '<span class="dt-st">' + escapeHtml(c.debtor.state) + '</span>' : '') + '</span>'
-      + '<span class="dt-big">' + money(g.amt) + '</span>'
-      + '<span class="dt-t2">' + n + ' invoice' + (n === 1 ? '' : 's') + ' here' + (all.length > n ? ' · ' + money(total) + ' owing in all' : '') + '</span>'
-      + '<span class="dt-bar" aria-hidden="true">' + bar + '</span></button>';
+    return dashCard('c' + c.id + bandKey, tone, front, back, c.id, (c.debtor.name || '') + ', ' + money(g.amt) + (n > 1 ? ', ' + n + ' invoices' : ''));
   }
   function dashRowInvoice(it){
     var i = it.inv, c = it.c;
     return '<button type="button" class="dt-row" data-dash-case="' + escapeHtml(c.id) + '"><b>' + escapeHtml(i.invoice_number || 'Invoice') + '</b><span>' + escapeHtml(c.debtor.name || '—') + '</span>'
-      + '<span class="dt-age ' + dashTone(it.days) + '">' + escapeHtml(dashAge(it.days)) + '</span><span class="dt-amt">' + money(it.amt) + '</span></button>';
+      + '<span class="dt-age">' + escapeHtml(dashAge(it.days)) + '</span><span class="dt-amt">' + money(it.amt) + '</span></button>';
   }
   function dashRowCustomer(g){
     return '<button type="button" class="dt-row" data-dash-case="' + escapeHtml(g.c.id) + '"><b>' + escapeHtml(g.c.debtor.name || '—') + '</b><span>' + g.items.length + ' invoice' + (g.items.length === 1 ? '' : 's') + '</span>'
-      + '<span class="dt-age ' + dashTone(g.items[0].days) + '">oldest ' + escapeHtml(dashAge(g.items[0].days)) + '</span><span class="dt-amt">' + money(g.amt) + '</span></button>';
+      + '<span class="dt-age">oldest ' + escapeHtml(dashAge(g.items[0].days)) + '</span><span class="dt-amt">' + money(g.amt) + '</span></button>';
   }
 
+  var DASH_SUN = '<svg class="dt-sun" width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Today"><circle cx="12" cy="12" r="5" fill="#FFC72C" stroke="#C98A0B" stroke-width="1.4"/><g stroke="#C98A0B" stroke-width="1.8" stroke-linecap="round"><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></g></svg>';
+
   function dashHtml(){
-    var items = dashItems(), byCust = dashMode === 'customer';
+    var items = dashItems(), byCust = dashMode === 'customer', closed = dashClosed(), B = dashBands();
     var allByCase = {};
     items.forEach(function(it){ (allByCase[it.c.id] = allByCase[it.c.id] || []).push(it); });
-    var html = DASH_BANDS.map(function(b){
-      var inBand = items.filter(function(it){ return it.band === b.key; }).sort(function(a, b2){ return b2.days - a.days || b2.amt - a.amt; });
+    var anyOpen = false, todayDone = false;
+    var bands = B.map(function(b){
+      var inBand = items.filter(function(it){ return it.band === b.key; }).sort(function(x, y){ return y.days - x.days || y.amt - x.amt; });
       var sum = inBand.reduce(function(s, it){ return s + it.amt; }, 0);
       var units, body;
       if(byCust){
         var groups = {}, order = [];
         inBand.forEach(function(it){ var g = groups[it.c.id]; if(!g){ g = groups[it.c.id] = { c: it.c, items: [], amt: 0, all: allByCase[it.c.id] }; order.push(g); } g.items.push(it); g.amt += it.amt; });
-        order.sort(function(a, b2){ return b2.items[0].days - a.items[0].days || b2.amt - a.amt; });
+        order.sort(function(x, y){ return y.items[0].days - x.items[0].days || y.amt - x.amt; });
         units = order.length;
         body = units > DASH_COMPACT_AT ? '<div class="dt-rows">' + order.map(dashRowCustomer).join('') + '</div>'
-          : '<div class="dt-grid cust">' + order.map(function(g){ return dashTileCustomer(g, b.key); }).join('') + '</div>';
+          : '<div class="dt-grid">' + order.map(function(g){ return dashTileCustomer(g, b.key, b.tone); }).join('') + '</div>';
       } else {
         units = inBand.length;
         body = units > DASH_COMPACT_AT ? '<div class="dt-rows">' + inBand.map(dashRowInvoice).join('') + '</div>'
-          : '<div class="dt-grid inv">' + inBand.map(dashTileInvoice).join('') + '</div>';
+          : '<div class="dt-grid">' + inBand.map(dashTileInvoice).join('') + '</div>';
       }
+      var open = units > 0 && !closed[b.key];
+      if(open) anyOpen = true;
       var word = byCust ? (units === 1 ? 'customer' : 'customers') : (units === 1 ? 'invoice' : 'invoices');
-      var today = b.today ? '<div class="dt-today"><span class="dt-scale"><span class="dt-today-l">Today</span></span><span class="dt-today-line"></span></div>' : '';
-      return today + '<div class="dt-band ' + b.tone + (units ? '' : ' empty') + '" data-band="' + b.key + '">'
-        + '<div class="dt-scale"><span class="dt-range">' + escapeHtml(dashRange(b)) + '</span><span class="dt-dot" aria-hidden="true"></span></div>'
-        + '<section class="dt-body" aria-label="' + escapeHtml(b.label) + '"><div class="dt-head"><span class="dt-label">' + escapeHtml(b.label) + '</span><span class="dt-sum">'
-        + (units ? units + ' ' + word + ' · ' + money(sum) : 'Nothing here') + '</span></div>' + (units ? body : '') + '</section></div>';
+      var r = dashRange(b);
+      // The Today line sits above the first band that is not overdue.
+      var today = '';
+      if(!todayDone && b.max <= 0){ todayDone = true; today = '<div class="dt-today"><span class="dt-scale"><span class="dt-today-l">Today<br>' + escapeHtml(dashRange({ min: 0, max: 0 })[0]) + '</span>' + DASH_SUN + '</span><span class="dt-today-line"></span></div>'; }
+      return today + '<div class="dt-band dt-c-' + b.tone + (units ? '' : ' empty') + (open ? ' open' : '') + '" data-band="' + b.key + '">'
+        + '<div class="dt-scale"><span class="dt-range"><span class="dt-brk" aria-hidden="true"></span><span>' + escapeHtml(r[0]) + '<br>' + escapeHtml(r[1]) + '</span></span><span class="dt-dot" aria-hidden="true"></span></div>'
+        + '<section class="dt-body" aria-label="' + escapeHtml(b.label) + '">'
+        + '<button type="button" class="dt-head" data-dash-band="' + b.key + '" aria-expanded="' + open + '"' + (units ? '' : ' disabled') + '><span class="dt-tri" aria-hidden="true"></span>'
+        + '<span class="dt-label">' + escapeHtml(b.label) + '</span><span class="dt-sum">' + (units ? units + ' ' + word + ' · ' + money(sum) : 'Nothing here') + '</span></button>'
+        + (open ? body : '') + '</section></div>';
     }).join('');
-    return '<div class="dt-tools"><div class="dt-switch" role="group" aria-label="Show the timeline">'
-      + '<button type="button" data-dash-mode="customer" aria-pressed="' + byCust + '">By customer</button>'
-      + '<button type="button" data-dash-mode="invoice" aria-pressed="' + !byCust + '">By invoice</button></div>'
-      + '<span class="dt-hint">' + (byCust ? 'A customer appears in each band they have invoices in, with just that part.' : 'Every open invoice, placed by its due date.') + '</span></div>'
-      + (items.length ? '<div class="dt">' + html + '</div>' : '<p class="empty-note">No open invoices yet. Connect Xero or import invoices to see them here.</p>');
+    var od = items.filter(function(it){ return it.days > 0; }).reduce(function(s, it){ return s + it.amt; }, 0);
+    var n30 = items.filter(function(it){ return it.days <= 0 && it.days >= -30; }).reduce(function(s, it){ return s + it.amt; }, 0);
+    function sw(attr, a, la, b2, lb, cur, label){
+      return '<div class="dt-switch" role="group" aria-label="' + label + '"><button type="button" data-' + attr + '="' + a + '" aria-pressed="' + (cur === a) + '">' + la + '</button>'
+        + '<button type="button" data-' + attr + '="' + b2 + '" aria-pressed="' + (cur === b2) + '">' + lb + '</button></div>';
+    }
+    var legend = B.map(function(b){ return '<span class="dt-key"><span class="dt-sw dt-c-' + b.tone + '"></span>' + escapeHtml(b.label.replace(' overdue', '')) + '</span>'; }).join('');
+    var figs = '<div class="dt-figs"><div><span class="dt-fl">Overdue</span><span class="dt-fv crit">' + money(od) + '</span></div>'
+      + '<div><span class="dt-fl">Next 30 days</span><span class="dt-fv">' + money(n30) + '</span></div></div>';
+    return '<div class="dt-top"><div class="dt-tools">' + sw('dash-mode', 'customer', 'By customer', 'invoice', 'By invoice', dashMode, 'Show')
+      + sw('dash-cols', '4', '4 colours', '8', '8 colours', dashCols, 'Colour bands')
+      + '<button type="button" class="dt-all" data-dash-all="' + (anyOpen ? 'fold' : 'open') + '" aria-label="' + (anyOpen ? 'Fold all bands' : 'Open all bands') + '" title="' + (anyOpen ? 'Fold all bands' : 'Open all bands') + '"><span class="dt-tri' + (anyOpen ? ' down' : '') + '" aria-hidden="true"></span></button></div>' + figs + '</div>'
+      + '<div class="dt-legend">' + legend + '<span class="dt-hint">Click a tile to flip it</span></div>'
+      + (items.length ? '<div class="dt">' + bands + '</div>' : '<p class="empty-note">No open invoices yet. Connect Xero or import invoices to see them here.</p>');
   }
 
-  // Heading line under the date: what is overdue and what is coming.
-  function dashSummary(){
-    var items = dashItems(), od = items.filter(function(it){ return it.days > 0; }), soon = items.filter(function(it){ return it.days <= 0 && it.days >= -30; });
-    var custs = {}; od.forEach(function(it){ custs[it.c.id] = 1; });
-    var n = Object.keys(custs).length;
-    return money(od.reduce(function(s, it){ return s + it.amt; }, 0)) + ' overdue · ' + n + ' customer' + (n === 1 ? '' : 's') + ' · ' + od.length + ' invoice' + (od.length === 1 ? '' : 's')
-      + ' · ' + money(soon.reduce(function(s, it){ return s + it.amt; }, 0)) + ' falling due in the next 30 days';
-  }
   function dashTitle(){ return new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
 
   function renderDashTimeline(){
     var box = document.getElementById('dashTimeline');
     if(box) box.innerHTML = dashHtml();
     var sec = document.querySelector('.view[data-view="dashboard"]');
-    if(sec && !sec.hidden){ document.getElementById('pageTitle').textContent = dashTitle(); document.getElementById('pageSub').textContent = dashSummary(); }
+    if(sec && !sec.hidden){ document.getElementById('pageTitle').textContent = dashTitle(); document.getElementById('pageSub').textContent = ''; }
   }
 
   (function(){
     var box = document.getElementById('dashTimeline');
     if(!box) return;
     box.addEventListener('click', function(e){
-      var m = e.target.closest('[data-dash-mode]');
-      if(m){ dashMode = m.getAttribute('data-dash-mode'); try { localStorage.setItem('dj.dash.mode', dashMode); } catch(err){} renderDashTimeline(); return; }
-      var t = e.target.closest('[data-dash-case]');
-      if(t) openCase(t.getAttribute('data-dash-case'));
+      var t;
+      if((t = e.target.closest('[data-dash-mode]'))){ dashMode = t.getAttribute('data-dash-mode'); dashSetPref('mode', dashMode); dashFlipped = {}; renderDashTimeline(); return; }
+      if((t = e.target.closest('[data-dash-cols]'))){ dashCols = t.getAttribute('data-dash-cols'); dashSetPref('cols', dashCols); dashFlipped = {}; renderDashTimeline(); return; }
+      if((t = e.target.closest('[data-dash-all]'))){
+        var cl = {};
+        if(t.getAttribute('data-dash-all') === 'fold') dashBands().forEach(function(b){ cl[b.key] = true; });
+        dashSetClosed(cl); renderDashTimeline(); return;
+      }
+      if((t = e.target.closest('[data-dash-band]'))){ var c2 = dashClosed(), k = t.getAttribute('data-dash-band'); c2[k] = !c2[k]; dashSetClosed(c2); renderDashTimeline(); return; }
+      if((t = e.target.closest('[data-dash-case]'))){ openCase(t.getAttribute('data-dash-case')); return; }
+      if((t = e.target.closest('[data-dash-flip]'))){
+        var id = t.getAttribute('data-dash-flip'), card = t.closest('.dt-card');
+        dashFlipped[id] = !dashFlipped[id];
+        // Flip in place (no re-render) so the turn animates; keep keyboard focus on the visible face.
+        var f = dashFlipped[id];
+        card.classList.toggle('flipped', f);
+        var front = card.querySelector('.dt-front'), back = card.querySelector('.dt-back');
+        front.tabIndex = f ? -1 : 0; if(f) front.setAttribute('aria-hidden', 'true'); else front.removeAttribute('aria-hidden');
+        if(f) back.removeAttribute('aria-hidden'); else back.setAttribute('aria-hidden', 'true');
+        Array.prototype.forEach.call(back.querySelectorAll('button'), function(b){ b.tabIndex = f ? 0 : -1; });
+        (f ? back.querySelector('.dt-back-main') : front).focus();
+      }
     });
   })();
