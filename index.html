@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap">
 <link rel="icon" type="image/svg+xml" href="assets/brand/debtjet-mark.svg" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="css/app.css?v=202612050801" />
+<link rel="stylesheet" href="css/app.css?v=202612050844" />
 
 <!-- AUTH -->
 <div class="auth-shell" id="authScreen">
@@ -88,23 +88,7 @@
     <!-- DASHBOARD -->
     <section class="view" data-view="dashboard">
       <div class="kpi-row" id="kpiRow"></div>
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-head"><h3>Outstanding by age</h3></div>
-          <div class="card-body"><div class="aging-chart" id="agingChart"></div></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h3>Recent activity</h3></div>
-          <div class="card-body"><div class="activity" id="activityFeed"></div></div>
-        </div>
-      </div>
-      <div class="card" style="margin-top:16px;">
-        <div class="card-head"><h3>Cases needing attention</h3><button class="btn ghost sm" data-goto="cases">View all cases →</button></div>
-        <div class="card-body" style="padding-top:0;">
-          <table><thead><tr><th>Debtor</th><th>Status</th><th class="num">Amount</th><th>Days overdue</th><th></th></tr></thead>
-          <tbody id="attentionBody"></tbody></table>
-        </div>
-      </div>
+      <div id="dashTimeline" class="dash-timeline"></div>
     </section>
 
     <!-- CASES LIST -->
@@ -658,21 +642,22 @@
 
 
 <!-- App code: plain scripts, loaded in this order. See js/README.md. -->
-<script src="js/core.js?v=202612050801"></script>
-<script src="js/activity.js?v=202612050801"></script>
-<script src="js/cases.js?v=202612050801"></script>
-<script src="js/case-log.js?v=202612050801"></script>
-<script src="js/shell.js?v=202612050801"></script>
-<script src="js/letters.js?v=202612050801"></script>
-<script src="js/portal-integrations.js?v=202612050801"></script>
-<script src="js/statements.js?v=202612050801"></script>
-<script src="js/charges.js?v=202612050801"></script>
-<script src="js/statement-templates.js?v=202612050801"></script>
-<script src="js/interest-fees.js?v=202612050801"></script>
-<script src="js/accounts.js?v=202612050801"></script>
-<script src="js/history.js?v=202612050801"></script>
-<script src="js/settings.js?v=202612050801"></script>
-<script src="js/letters-tabs.js?v=202612050801"></script>
-<script src="js/rec-procedures.js?v=202612050801"></script>
-<script src="js/recovery.js?v=202612050801"></script>
-<script src="js/main.js?v=202612050801"></script>
+<script src="js/core.js?v=202612050844"></script>
+<script src="js/activity.js?v=202612050844"></script>
+<script src="js/cases.js?v=202612050844"></script>
+<script src="js/dashboard.js?v=202612050844"></script>
+<script src="js/case-log.js?v=202612050844"></script>
+<script src="js/shell.js?v=202612050844"></script>
+<script src="js/letters.js?v=202612050844"></script>
+<script src="js/portal-integrations.js?v=202612050844"></script>
+<script src="js/statements.js?v=202612050844"></script>
+<script src="js/charges.js?v=202612050844"></script>
+<script src="js/statement-templates.js?v=202612050844"></script>
+<script src="js/interest-fees.js?v=202612050844"></script>
+<script src="js/accounts.js?v=202612050844"></script>
+<script src="js/history.js?v=202612050844"></script>
+<script src="js/settings.js?v=202612050844"></script>
+<script src="js/letters-tabs.js?v=202612050844"></script>
+<script src="js/rec-procedures.js?v=202612050844"></script>
+<script src="js/recovery.js?v=202612050844"></script>
+<script src="js/main.js?v=202612050844"></script>

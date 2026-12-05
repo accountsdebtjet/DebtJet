@@ -5,34 +5,16 @@
 
   /* ---------- dashboard ---------- */
   function renderDashboard(){
-    var totalOutstanding = cases.reduce(function(s,c){ return s + c.amount; }, 0);
+    var od = 0, soon = 0;
+    cases.forEach(function(c){ (c.invoices || []).forEach(function(i){ var n = i.due_date ? daysPastDue(i.due_date) : 0; if(n > 0) od += i.outstanding; else if(n >= -7) soon += i.outstanding; }); });
     var totalInterest = cases.reduce(function(s,c){ return s + c.interest; }, 0);
+    var rec = cases.filter(function(c){ return statusGroup(c.status) === 'recovery'; });
     document.getElementById('kpiRow').innerHTML =
-      '<div class="kpi"><div class="label">Total outstanding</div><div class="value">'+money(totalOutstanding)+'</div><div class="delta">Across '+cases.length+' open cases</div></div>'+
-      '<div class="kpi"><div class="label">Accrued interest</div><div class="value">'+money(totalInterest)+'</div><div class="delta">Charged under your Interest &amp; Fees rules</div></div>'+
-      '<div class="kpi"><div class="label">Letter templates</div><div class="value">'+letterTemplates.length+'</div><div class="delta">reminder / first / final</div></div>'+
-      '<div class="kpi"><div class="label">In recovery / tribunal</div><div class="value">'+cases.filter(function(c){return statusGroup(c.status)==='recovery';}).length+'</div><div class="delta">'+cases.filter(function(c){return c.status==='tribunal';}).length+' at tribunal</div></div>';
-
-    var buckets = [
-      {label:'0–30 days', cls:'b1', min:0, max:30},
-      {label:'31–60 days', cls:'b2', min:31, max:60},
-      {label:'61–90 days', cls:'b3', min:61, max:90},
-      {label:'90+ days', cls:'b4', min:91, max:999999}
-    ];
-    var sums = buckets.map(function(b){ return cases.filter(function(c){ return c.daysOverdue>=b.min && c.daysOverdue<=b.max; }).reduce(function(s,c){return s+c.amount;},0); });
-    var maxSum = Math.max.apply(null, sums.concat([1]));
-    document.getElementById('agingChart').innerHTML = buckets.map(function(b,i){
-      var h = Math.max(4, Math.round(sums[i]/maxSum*100));
-      return '<div class="aging-bar '+b.cls+'"><div class="amt">'+money(sums[i]).replace('.00','')+'</div><div class="bar" style="height:'+h+'%"></div><div class="lbl">'+b.label+'</div></div>';
-    }).join('');
-
-    var top = cases.slice().sort(function(a,b){return b.daysOverdue-a.daysOverdue;}).slice(0,4);
-    document.getElementById('attentionBody').innerHTML = top.length ? top.map(function(c){
-      return '<tr class="clickable" data-case="'+c.id+'"><td class="name-cell">'+escapeHtml(c.debtor.name)+'</td><td>'+pill(c.status)+'</td><td class="num">'+money(c.total)+'</td><td>'+c.daysOverdue+'</td><td><button class="btn sm ghost">Open →</button></td></tr>';
-    }).join('') : '<tr><td colspan="5" class="empty-note">No cases yet.</td></tr>';
-    Array.prototype.forEach.call(document.getElementById('attentionBody').querySelectorAll('[data-case]'), function(el){ el.addEventListener('click', function(){ openCase(this.getAttribute('data-case')); }); });
-
-    document.getElementById('activityFeed').innerHTML = cases.length ? '<div class="empty-note">Open a case to see its full timeline.</div>' : '<div class="empty-note">Nothing yet.</div>';
+      '<div class="kpi"><div class="label">Overdue</div><div class="value">'+money(od)+'</div><div class="delta">Across '+cases.length+' open case'+(cases.length===1?'':'s')+'</div></div>'+
+      '<div class="kpi"><div class="label">Due in the next 7 days</div><div class="value">'+money(soon)+'</div><div class="delta">Not overdue yet</div></div>'+
+      '<div class="kpi"><div class="label">Accrued interest</div><div class="value">'+money(totalInterest)+'</div><div class="delta">Under your Interest &amp; Fees rules</div></div>'+
+      '<div class="kpi"><div class="label">In recovery / tribunal</div><div class="value">'+rec.length+'</div><div class="delta">'+cases.filter(function(c){return c.status==='tribunal';}).length+' at tribunal</div></div>';
+    renderDashTimeline();
   }
 
   /* ---------- cases list ---------- */
@@ -441,8 +423,8 @@
   };
   function showView(name){
     Array.prototype.forEach.call(document.querySelectorAll('.view'), function(v){ v.hidden = v.getAttribute('data-view') !== name; });
-    document.getElementById('pageTitle').textContent = TITLES[name][0];
-    document.getElementById('pageSub').textContent = TITLES[name][1];
+    document.getElementById('pageTitle').textContent = name === 'dashboard' ? dashTitle() : TITLES[name][0];
+    document.getElementById('pageSub').textContent = name === 'dashboard' ? dashSummary() : TITLES[name][1];
     document.getElementById('sidebar').classList.remove('open');
     window.scrollTo(0,0);
     if(name === 'recovery'){ renderRecoveryCaseOptions(); selectRecoveryCase(recState.caseId); }
