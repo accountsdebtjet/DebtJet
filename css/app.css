@@ -5,8 +5,8 @@
     --surface-alt:#EAF2FC;
     --border:#DCE6F5;
     --border-strong:#C3D4EC;
-    --text:#1F3A93;
-    --text-muted:#3F5170;
+    --text:#3F5170;
+    --text-muted:#5F6B7D;
     --text-faint:#7284A3;
     --accent:#1E6FD9;
     --accent-strong:#1554B8;
@@ -1077,7 +1077,7 @@
   :root{ --ink:#1F3A93; --paper:#FFFFFF; --hl:rgba(255,199,44,.72); --rule:3px; --gs:"Google Sans","Google Sans Text",system-ui,-apple-system,"Segoe UI",sans-serif; }
   @media not (prefers-color-scheme: dark){ :root:not([data-theme="dark"]){
     --bg:#FBFBF8; --surface:#FFFFFF; --surface-alt:#F3F4F1; --border:#E3E5E9; --border-strong:#C9CDD4;
-    --text:#1F3A93; --text-muted:#3F5170; --text-faint:#5F6B7D;
+    --text:#3F5170; --text-muted:#5F6B7D; --text-faint:#7284A3;
     --accent:#1E6FD9; --accent-strong:#1554B8; --accent-soft:#E6EEFA; --warm-soft:#FFF4CF;
     --sidebar-bg:#FBFBF8; --sidebar-text:#3F5170; --sidebar-text-dim:#5F6B7D; --sidebar-active:transparent; --sidebar-active-text:#1F3A93;
     --sidebar-hover:#F1F2EE; --sidebar-strong:#1F3A93; --sidebar-jet:#1E6FD9; --sidebar-line:#E3E5E9;
@@ -1086,7 +1086,7 @@
   } }
   :root[data-theme="light"]{
     --bg:#FBFBF8; --surface:#FFFFFF; --surface-alt:#F3F4F1; --border:#E3E5E9; --border-strong:#C9CDD4;
-    --text:#1F3A93; --text-muted:#3F5170; --text-faint:#5F6B7D;
+    --text:#3F5170; --text-muted:#5F6B7D; --text-faint:#7284A3;
     --sidebar-bg:#FBFBF8; --sidebar-text:#3F5170; --sidebar-text-dim:#5F6B7D; --sidebar-active:transparent; --sidebar-active-text:#1F3A93;
     --sidebar-hover:#F1F2EE; --sidebar-strong:#1F3A93; --sidebar-jet:#1E6FD9; --sidebar-line:#E3E5E9;
     --topbar-bg:#FBFBF8; --topbar-border:#E3E5E9; --shadow:none; --radius:0px;
@@ -1685,7 +1685,8 @@
   .cp-cols{display:flex;min-width:0;}
   .cp-col{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:8px 20px;border-left:1px solid var(--border);min-width:0;white-space:nowrap;}
   .cp-k{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);}
-  .cp-v{font-size:14px;color:var(--ink);display:block;}
+  .cp-v{font-size:14px;color:var(--text);display:block;}
+  .cp-v b{color:var(--ink);}
   .cp-v b{white-space:nowrap;}
   .cp-v > b:only-child{font-size:17px;}
   .cp-crit{color:var(--critical);} .cp-warn{color:var(--warning-text);}
@@ -1799,3 +1800,37 @@
   .style-dock.in-drawer .sd-more{margin:6px 0 0;color:var(--ink);border:1px solid var(--ink);background:transparent;padding:7px 10px;text-align:center;}
   .style-dock.in-drawer > span[style]{opacity:1 !important;color:var(--text-muted);}
   body:has(.style-dock.in-drawer) .toast{bottom:24px;}
+
+/* ---------- Case picker as a dashboard tile (6 Dec 2026) ---------- */
+  .cp{grid-template-columns:minmax(230px,280px) minmax(0,1fr);}
+  .cp-sel{padding:8px 16px 8px 0;}
+  .cp-tile{position:relative;flex:1;height:70px;min-width:0;}
+  .cp-tile .dt-front{padding-right:30px;}
+  .cp-tile .dt-name{font-size:14px;line-height:18px;color:var(--ink);}
+  .cp-tile .dt-amt{font-size:16px;color:var(--ink);}
+  .cp-tile .dt-back-main{padding-right:28px;}
+  .cp-tile .dt-back .dt-corner{top:4px;right:6px;}
+  .cp-tile .cp-btn{position:absolute;right:3px;bottom:3px;z-index:3;width:24px;height:22px;min-height:0;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid transparent;background:transparent;color:var(--ink);border-radius:2px;}
+  .cp-tile .cp-btn:hover,.cp-tile .cp-btn[aria-expanded="true"]{background:var(--surface);border-color:var(--border-strong);}
+  .cp-tile .cp-btn svg{margin:0;color:currentColor;}
+  .cp-tile.flipped .dt-links{padding-right:28px;}
+  .cp-empty-tile{display:flex;align-items:center;font-weight:600;color:var(--text-muted);}
+  .cp-pop{top:calc(100% - 4px);}
+  @media (max-width:860px){ .cp{grid-template-columns:1fr;} .cp-sel{padding:8px 0;} }
+
+/* ---------- Body text in slate (6 Dec 2026): headings, totals and controls stay royal blue ---------- */
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --text:#C3CCEB; --text-muted:#9AA8D6; --text-faint:#8090C4; } }
+  :root[data-theme="dark"]{ --text:#C3CCEB; --text-muted:#9AA8D6; --text-faint:#8090C4; }
+  h1,h2,h3,h4,h5,h6,.topbar h1,.card-head h3,legend{color:var(--ink);}
+  .btn:not(.primary),.tb-toggle:not([aria-pressed="true"]),.seg-btn.active,.stmt-tabs [aria-selected="true"],.ins-tabs .on{color:var(--ink);}
+  thead th{color:var(--ink);}
+  .kpi .value,.cs-big,.cs-facts b,.cs-parts b,.sel-total b,tr.tot td,.view table tr.tot td,.cs-t td.num:last-child,
+  .dt-figs b,.dt-amt,.dt-name,.cp-v > b,.cp-now,.rec-total b{color:var(--ink);}
+
+/* Narrow screens: the drawer opens over the page only when asked, with a close button. */
+  @media (max-width:900px){
+    .ins-panel.drw-over{width:min(360px,100vw);left:auto;z-index:70;box-shadow:-18px 0 40px -20px rgba(11,20,40,.55);}
+    .app.ins-open > .main > :not(.topbar):not(.style-dock){margin-right:0;}
+    .edge-hot.r{display:none;}
+  }
+  .drw-x{font-size:20px;line-height:1;padding:2px 10px;}

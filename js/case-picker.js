@@ -16,7 +16,8 @@
     o.root = root; o.f = o.filters[0][0]; o.q = '';
     root.classList.add('cp');
     root.innerHTML = '<div class="cp-sel">'
-      + '<button type="button" class="cp-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Case: choose a case"><span class="cp-ini" aria-hidden="true"></span><span class="cp-now" id="' + o.id + '-now">Choose a case</span>' + CP_CHEV + '</button>'
+      + '<div class="cp-tile dt-card"><div class="dt-inner"></div>'
+      + '<button type="button" class="cp-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose another case" title="Choose another case">' + CP_CHEV + '</button></div>'
       + '<div class="cp-pop" hidden>'
       + '<div class="cp-tools"><input type="search" placeholder="Search name or invoice…" aria-label="Search cases" autocomplete="off">'
       + '<select aria-label="Show">' + o.filters.map(function(f){ return '<option value="' + escapeHtml(f[0]) + '">' + escapeHtml(f[1]) + '</option>'; }).join('') + '</select></div>'
@@ -24,12 +25,17 @@
       + '<div class="cp-cols"></div>';
     var btn = root.querySelector('.cp-btn'), pop = root.querySelector('.cp-pop'), q = root.querySelector('.cp-tools input'), sel = root.querySelector('.cp-tools select'), list = root.querySelector('.cp-list');
     btn.addEventListener('click', function(){ if(pop.hidden) cpShow(o); else cpClose(o, true); });
+    root.querySelector('.cp-tile').addEventListener('click', function(e){
+      var go = e.target.closest('[data-cp-go]');
+      if(go){ cpClose(o); dashGo(go.getAttribute('data-cp-go'), o.current()); return; }
+      if(e.target.closest('[data-cp-flip]')){ o.flipped = !o.flipped; cpRender(o); var f = root.querySelector(o.flipped ? '.dt-back-main' : '.dt-front'); if(f) f.focus(); }
+    });
     q.addEventListener('input', function(){ o.q = this.value; cpRender(o); });
     sel.addEventListener('change', function(){ o.f = this.value; cpRender(o); });
     list.addEventListener('click', function(e){
       var r = e.target.closest('[data-cp]'); if(!r) return;
       var id = r.getAttribute('data-cp'); cpClose(o, true);
-      if(id !== o.current()) o.pick(id);
+      if(id !== o.current()){ o.flipped = false; o.pick(id); }
       cpRender(o);
     });
     root.addEventListener('keydown', function(e){
@@ -64,9 +70,7 @@
   function cpRender(o){
     if(!o || !o.root) return;
     var cur = o.current(), c = cases.filter(function(x){ return x.id === cur; })[0];
-    o.root.querySelector('.cp-now').textContent = c ? (c.debtor.name || '—') : 'Choose a case';
-    o.root.querySelector('.cp-ini').textContent = c ? cpInitials(c.debtor.name) : '';
-    o.root.querySelector('.cp-btn').setAttribute('aria-label', 'Case: ' + (c ? (c.debtor.name || '—') + '. Choose another case' : 'choose a case'));
+    cpTile(o, c);
     o.root.querySelector('.cp-cols').innerHTML = c ? cpCols(c).concat(o.cols ? o.cols(c) : []).map(function(x){ return '<div class="cp-col"><span class="cp-k">' + escapeHtml(x[0]) + '</span><span class="cp-v">' + x[1] + '</span></div>'; }).join('') : '';
     if(o.root.querySelector('.cp-pop').hidden) return;
     var q = o.q.trim().toLowerCase();
@@ -78,6 +82,25 @@
         + '<span class="cp-row-main"><b>' + escapeHtml(x.debtor.name || '—') + '</b><span>' + (o.meta ? o.meta(x, false) : '') + '</span></span>'
         + '<span class="cp-row-side"><b>' + money(x.total) + '</b>' + pill(x.status) + '</span></button>';
     }).join('') : '<div class="cp-empty">No cases match.</div>';
+  }
+  /* The case as a dashboard tile: name, amount owing and age bar on the front (coloured by the oldest overdue
+     invoice's band); invoices and links on the back. The flip icon sits top right; the list arrow bottom right. */
+  function cpTile(o, c){
+    var card = o.root.querySelector('.cp-tile'), inner = card.querySelector('.dt-inner');
+    if(!c){ card.className = 'cp-tile dt-card dt-c-h'; inner.innerHTML = '<div class="dt-face dt-front cp-empty-tile">Choose a case</div>'; return; }
+    var its = (c.invoices || []).map(function(i){ var n = dashDays(i.due_date); return { inv: i, days: n, band: dashBandOf(n), amt: Number(i.outstanding) || 0 }; }).sort(function(a, b){ return b.days - a.days; });
+    var tone = its.length ? its[0].band.tone : 'h', total = its.reduce(function(s, x){ return s + x.amt; }, 0), n = its.length, f = !!o.flipped;
+    var bar = n > 1 ? '<span class="dt-bar" aria-hidden="true">' + dashBands().map(function(bd){ var a = its.filter(function(x){ return x.band.key === bd.key; }).reduce(function(s, x){ return s + x.amt; }, 0); return a > 0.004 ? '<span class="dt-c-' + bd.tone + '" style="flex:' + a + '"></span>' : ''; }).join('') + '</span>' : '';
+    var rows = n > 2 ? [its[0], null] : its;
+    card.className = 'cp-tile dt-card dt-c-' + tone + (f ? ' flipped' : '');
+    inner.innerHTML = '<button type="button" class="dt-face dt-front" data-cp-flip aria-label="' + escapeHtml((c.debtor.name || '') + ', ' + money(total) + (n > 1 ? ', ' + n + ' invoices' : '') + '. Show details') + '"' + (f ? ' tabindex="-1" aria-hidden="true"' : '') + '>'
+      + '<b class="dt-name">' + escapeHtml(c.debtor.name || '—') + '</b><span class="dt-amt">' + money(total) + '</span>' + bar
+      + '<span class="dt-corner">' + DASH_FLIP + (n > 1 ? '<span class="dt-count" title="' + n + ' invoices">' + DASH_DOCS + n + '</span>' : '') + '</span></button>'
+      + '<div class="dt-face dt-back"' + (f ? '' : ' aria-hidden="true"') + '>'
+      + '<button type="button" class="dt-back-main" data-cp-flip aria-label="Turn back over"' + (f ? '' : ' tabindex="-1"') + '>'
+      + rows.map(function(x){ return x ? '<span class="dt-line"><span>' + escapeHtml(x.inv.invoice_number || 'Invoice') + '</span><b>' + money(x.amt) + '</b></span>' : '<span class="dt-line"><span>+' + (n - 1) + ' more</span></span>'; }).join('')
+      + '<span class="dt-corner">' + DASH_FLIP + '</span></button>'
+      + '<span class="dt-links">' + DASH_LINKS.map(function(l){ return '<button type="button" class="dt-go" data-cp-go="' + l[0] + '" aria-label="' + escapeHtml(l[1]) + '" title="' + escapeHtml(l[1]) + '"' + (f ? '' : ' tabindex="-1"') + '>' + dashIcon(l[0]) + '</button>'; }).join('') + '</span></div>';
   }
   function cpInitials(n){ var w = String(n || '').replace(/\b(pty|ltd|limited|the|and|&)\b/gi, ' ').trim().split(/\s+/).filter(Boolean); return ((w[0] || '?').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase(); }
   /* Overdue only: invoices not yet due are left out. */

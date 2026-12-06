@@ -407,6 +407,7 @@
   }
   function drawerHead(cfg, pinned, title){
     var tabs = cfg.dock ? '<div class="drw-tabs" role="tablist" aria-label="Drawer">' + [['insert', 'Insert'], ['style', 'Style']].map(function(t){ var on = drawerEff() === t[0]; return '<button type="button" role="tab" data-drw="' + t[0] + '" class="' + (on ? 'on' : '') + '" aria-selected="' + on + '">' + t[1] + '</button>'; }).join('') + '</div>' : '<h2>' + title + '</h2>';
+    if(shellNarrow()) return '<div class="ins-head">' + tabs + '<button type="button" class="ins-pin drw-x" data-ins="close" aria-label="Close the drawer">×</button></div>';
     return '<div class="ins-head">' + tabs + '<button type="button" class="ins-pin" data-ins="pin" aria-pressed="'+pinned+'" title="'+(pinned ? 'Unpin: open from the right edge instead' : 'Keep this drawer open')+'">'+PIN_SVG+(pinned ? 'Pinned' : 'Pin')+'</button></div>';
   }
   function renderInsPanel(){
@@ -499,13 +500,17 @@
     document.documentElement.style.setProperty('--ins-bottom', Math.min(bottom, dockShown ? dock.offsetHeight : 0) + 'px');
     document.querySelector('.app').classList.toggle('ins-open', !panel.hidden && !panel.classList.contains('peek'));
   }
-  window.addEventListener('resize', function(){ placeInsPanel(); });
+  var shellWasNarrow = null;
+  window.addEventListener('resize', function(){ var n = shellNarrow(); if(shellWasNarrow !== null && n !== shellWasNarrow) shellRefresh(); shellWasNarrow = n; placeInsPanel(); });
   window.addEventListener('scroll', function(){ placeInsPanel(); }, { passive: true });
   function shellRefresh(){
     var cfg = SHELL[curView] || {}, panel = document.getElementById('insPanel'), dock = document.getElementById('styleDock');
     if(cfg.when && !cfg.when()) cfg = {};
-    var insOn = !!cfg.ins && pinOf('ins', curView);
-    panel.classList.remove('peek');
+    /* On a narrow screen the drawer covers the page, so it opens only when asked (Insert or Style) and closes on leaving. */
+    var narrow = shellNarrow();
+    if(drawerOpenView !== curView) drawerOpenView = null;
+    var insOn = !!cfg.ins && (narrow ? drawerOpenView === curView : pinOf('ins', curView));
+    panel.classList.remove('peek'); panel.classList.toggle('drw-over', narrow);
     if(!dockHome) dockHome = { parent: dock.parentNode, next: dock.nextSibling };
     if(!insOn || drawerEff() !== 'style') dockToHome();
     panel.hidden = !insOn;
@@ -516,6 +521,8 @@
     if(insOn) renderInsPanel();
     placeInsPanel();
   }
+  var drawerOpenView = null;
+  function shellNarrow(){ return !!(window.matchMedia && window.matchMedia('(max-width: 900px)').matches); }
   function shellRefreshButtons(){ var panel = document.getElementById('insPanel'), on = !panel.hidden; document.getElementById('tbIns').setAttribute('aria-pressed', String(on && drawerEff() === 'insert')); document.getElementById('tbStyle').setAttribute('aria-pressed', String(on && drawerEff() === 'style')); }
   function shellPeek(kind, show){
     var el = document.getElementById(kind === 'ins' ? 'insPanel' : 'styleDock');
@@ -531,12 +538,17 @@
       h.addEventListener('mouseleave', function(){ clearTimeout(peekTimer); });
     });
     [[panel, 'ins'], [dock, 'dock']].forEach(function(p){ p[0].addEventListener('mouseleave', function(){ if(p[0].classList.contains('peek')) setTimeout(function(){ if(!p[0].matches(':hover')) shellPeek(p[1], false); }, 450); }); });
-    var drawerBtn = function(tab){ var open = pinOf('ins', curView) && !panel.hidden; if(open && drawerEff() === tab){ setPin('ins', curView, false); } else { drawerTab = tab; setPin('ins', curView, true); } shellRefresh(); };
+    var drawerBtn = function(tab){
+      var open = !panel.hidden;
+      if(shellNarrow()){ if(open && drawerEff() === tab) drawerOpenView = null; else { drawerTab = tab; drawerOpenView = curView; } shellRefresh(); return; }
+      if(open && pinOf('ins', curView) && drawerEff() === tab){ setPin('ins', curView, false); } else { drawerTab = tab; setPin('ins', curView, true); } shellRefresh();
+    };
     document.getElementById('tbIns').addEventListener('click', function(){ drawerBtn('insert'); });
     document.getElementById('tbStyle').addEventListener('click', function(){ drawerBtn('style'); });
     panel.addEventListener('mousedown', function(e){ if(e.target.closest('[data-insfield]')) e.preventDefault(); });
     panel.addEventListener('click', function(e){
       var t = e.target.closest('button'); if(!t) return;
+      if(t.getAttribute('data-ins') === 'close'){ drawerOpenView = null; shellRefresh(); var tb = document.getElementById(drawerEff() === 'style' ? 'tbStyle' : 'tbIns'); if(tb) tb.focus(); return; }
       if(t.getAttribute('data-ins') === 'pin'){ setPin('ins', curView, !pinOf('ins', curView)); shellRefresh(); return; }
       if(t.hasAttribute('data-drw')){ drawerTab = t.getAttribute('data-drw'); renderInsPanel(); shellRefreshButtons(); var nb = panel.querySelector('[data-drw="' + drawerTab + '"]'); if(nb) nb.focus(); return; }
       if(t.hasAttribute('data-instab')){ insTab = t.getAttribute('data-instab'); renderInsPanel(); return; }
