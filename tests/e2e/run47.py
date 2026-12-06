@@ -20,7 +20,7 @@ async def main():
         await pg.goto(APP); await pg.wait_for_timeout(800)
         await pg.evaluate("Object.assign(currentOrg, {address:'12 King William St\\nAdelaide SA 5000'})")
         await pg.click('.nav-btn[data-view="letters"]'); await pg.wait_for_timeout(900)
-        await pg.click('#ldCaseCard [data-ltab-go="letter"]'); await pg.wait_for_timeout(900)
+        await pg.click('[data-ltab-btn="letter"]'); await pg.wait_for_timeout(900)
         opts = await pg.eval_on_selector_all('#ldTplSelect option', 'e=>e.map(o=>o.value+"|"+o.textContent)')
         check(any(o.startswith('builtin:sa_pre_action|SA pre-action notice') for o in opts), 'Template list offers the SA pre-action notice', opts)
         await pg.select_option('#ldTplSelect', 'builtin:sa_pre_action'); await pg.wait_for_timeout(800)

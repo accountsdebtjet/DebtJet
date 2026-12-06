@@ -559,7 +559,7 @@
     renderRecoveryFiles(); renderRecoveryCaseCard();
     if(recState.tableMissing){ root.innerHTML = '<div class="card"><div class="card-body">Debt Recovery needs a database update before it can be used. Ask your administrator to apply the latest migration.</div></div>'; return; }
     var c = recCase();
-    if(!c){ renderRecTabBadges(null); root.innerHTML = '<div class="card"><div class="card-body empty-note">Choose a case in the Cases tab to start.</div></div>'; return; }
+    if(!c){ renderRecTabBadges(null); root.innerHTML = '<div class="card"><div class="card-body empty-note">Choose a case above to start.</div></div>'; return; }
     var m = recMatter();
     var jur = recJur(c, m);
     document.getElementById('recJurSelect').value = jur;
@@ -1010,11 +1010,11 @@
   /* ---------- Wiring ---------- */
   document.getElementById('recCaseSelect').addEventListener('change', function(){ selectRecoveryCase(this.value); });
   document.getElementById('recJurSelect').addEventListener('change', function(){ recState.jur = this.value; recState.forum = null; var m = recMatter(); if(m && m.jurisdiction !== this.value){ this.value = m.jurisdiction; toast('This file is for ' + m.jurisdiction + '. Delete it to start in another state.'); return; } renderRecovery(); });
-  document.getElementById('recFiles').addEventListener('click', function(e){ var tr = e.target.closest('[data-rcase]'); if(tr){ var id = tr.getAttribute('data-rcase'); document.getElementById('recCaseSelect').value = id; recState.caseId = id; setRecTab(recBestTab(recMatters.filter(function(x){ return x.case_id === id; })[0])); selectRecoveryCase(id); } });
   /* ---------- Debt Recovery tabs ---------- */
-  var recTab = 'cases', recCaseFilter = 'open', recCaseSearch = '';
+  var recTab = 'eligibility';
   var REC_STEP_TABS = ['eligibility', 'claim', 'evidence', 'disputes', 'lodge', 'outcome'];
   function setRecTab(t){
+    if(t === 'cases') t = 'eligibility';
     recTab = t; if(curView === 'recovery') setTimeout(shellRefresh, 0);
     var sec = document.querySelector('.view[data-view="recovery"]'); sec.setAttribute('data-rtab', t);
     Array.prototype.forEach.call(document.querySelectorAll('[data-rtab-btn]'), function(b){ var on = b.getAttribute('data-rtab-btn') === t; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
@@ -1023,10 +1023,9 @@
     if(t === 'audit'){
       var h = document.getElementById('hist-recovery'); if(!h.open) h.open = true;
       var c = recCase();
-      document.getElementById('recAuditHint').textContent = c ? 'History and correspondence for ' + (c.debtor.name || 'this debtor') + '.' : 'Choose a case in the Cases tab to see its history.';
+      document.getElementById('recAuditHint').textContent = c ? 'History and correspondence for ' + (c.debtor.name || 'this debtor') + '.' : 'Choose a case above to see its history.';
     }
-    if(t === 'cases') renderRecoveryCaseList();
-    else if(panel === 'work') renderRecovery();
+    if(panel === 'work') renderRecovery();
   }
   function recBestTab(m){
     if(!m) return 'eligibility';
@@ -1034,38 +1033,27 @@
     if(m.status === 'lodged') return 'lodge';
     return 'outcome';
   }
-  function renderRecoveryCaseList(){
-    var list = document.getElementById('recCaseList'); if(!list) return;
-    var withFile = {}; recMatters.forEach(function(m){ withFile[m.case_id] = m; });
-    var q = recCaseSearch.trim().toLowerCase();
-    var rows = cases.filter(function(c){
-      if(recCaseFilter === 'files') return !!withFile[c.id];
-      if(recCaseFilter === 'open') return !caseDone(c.status) || !!withFile[c.id];
-      return true;
-    }).filter(function(c){
-      return !q || String(c.debtor.name || '').toLowerCase().indexOf(q) >= 0 || c.invoices.some(function(i){ return String(i.invoice_number || '').toLowerCase().indexOf(q) >= 0; });
-    });
-    list.innerHTML = rows.length ? rows.map(function(c){
-      var m = withFile[c.id], n = c.invoices.length;
-      return '<button type="button" class="ld-case' + (c.id === recState.caseId ? ' sel' : '') + '" data-rcasepick="' + escapeHtml(c.id) + '">'
-        + '<span class="ld-case-main"><b>' + escapeHtml(c.debtor.name || '—') + '</b><span class="sub">' + n + ' invoice' + (n === 1 ? '' : 's') + (c.daysOverdue > 0 ? ' · oldest ' + c.daysOverdue + ' days overdue' : '') + (c.debtor.state ? ' · ' + escapeHtml(c.debtor.state) : '') + '</span>'
-        + '<span class="sub">' + (m ? 'Recovery file: ' + escapeHtml(REC_STATUS[m.status] || m.status) + ' · ' + escapeHtml(m.jurisdiction) : 'No recovery file') + '</span></span>'
-        + '<span class="ld-case-side"><b>' + money(c.total) + '</b>' + pill(c.status) + '</span></button>';
-    }).join('') : '<div class="empty-note">No cases match.</div>';
-    renderRecoveryCaseCard();
-  }
-  function renderRecoveryCaseCard(){
-    var box = document.getElementById('recCaseCard'), c = recCase();
-    document.getElementById('recCaseNow').textContent = c ? (c.debtor.name || '—') + ' · ' + money(c.total) : 'No case selected';
-    if(!box) return;
-    if(!c){ box.innerHTML = '<p class="muted small">Choose a case on the left.</p>'; return; }
-    var m = recMatter(), R = recRules(c, m), jur = recJur(c, m);
-    box.innerHTML = '<ul class="sel-names"><li>' + escapeHtml(c.debtor.name || '—') + '</li></ul>'
-      + '<div class="sel-total"><span>Owing</span><b>' + money(c.total) + '</b></div>'
-      + '<p class="muted small">' + c.invoices.length + ' open invoice' + (c.invoices.length === 1 ? '' : 's') + (c.daysOverdue > 0 ? ' · oldest ' + c.daysOverdue + ' days overdue' : '') + '<br>'
-      + (m ? 'Recovery file: <b>' + escapeHtml(REC_STATUS[m.status] || m.status) + '</b> in ' + escapeHtml(R ? R.short : jur) : 'Forum: ' + escapeHtml(jur) + (R ? ' · ' + escapeHtml(R.short) : '') + ' (based on the debtor’s state; you can change it)') + '</p>'
-      + '<button class="btn primary" type="button" data-rtab-go="' + recBestTab(m) + '">' + (m ? 'Continue the file →' : 'Check eligibility →') + '</button>';
-  }
+  function recFileOf(id){ return recMatters.filter(function(m){ return m.case_id === id; })[0] || null; }
+  var recPicker = cpInit({
+    id: 'recPicker',
+    filters: [['open', 'Open cases'], ['files', 'With a recovery file'], ['all', 'All cases']],
+    keep: function(c, f){ var m = recFileOf(c.id); if(f === 'files') return !!m; if(f === 'open') return !caseDone(c.status) || !!m; return true; },
+    meta: function(c, short){
+      var m = recFileOf(c.id), na = m ? recNextAction(m, c, null) : null;
+      var file = m ? 'file ' + (REC_STATUS[m.status] || m.status).toLowerCase() + ' · ' + m.jurisdiction + (na && na.due ? ' · next ' + fmt(na.due) : '') : 'no recovery file';
+      return escapeHtml((short ? '' : cpInvoices(c) + (c.debtor.state ? ' · ' + c.debtor.state : '') + ' · ') + file);
+    },
+    current: function(){ return recState.caseId; },
+    pick: function(id){
+      document.getElementById('recCaseSelect').value = id;
+      var p = selectRecoveryCase(id);
+      if(REC_STEP_TABS.indexOf(recTab) >= 0) setRecTab(recBestTab(recFileOf(id)));
+      return p;
+    }
+  });
+  /* Kept under their old names: other code calls these when cases or files change. */
+  function renderRecoveryCaseList(){ cpRender(recPicker); }
+  function renderRecoveryCaseCard(){ cpRender(recPicker); }
   function renderRecTabBadges(info){
     var set = function(k, txt, cls){ var el = document.querySelector('[data-rbadge="' + k + '"]'); if(!el) return; el.textContent = txt || ''; el.className = 'rtab-b' + (cls ? ' ' + cls : ''); };
     if(!info){ REC_STEP_TABS.forEach(function(k){ set(k, ''); }); return; }
@@ -1077,12 +1065,8 @@
     set('outcome', info.m && info.m.outcome ? '✓' : '', 'ok');
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-rtab-btn]'), function(b){ b.addEventListener('click', function(){ setRecTab(this.getAttribute('data-rtab-btn')); }); });
-  document.getElementById('recCaseFilter').addEventListener('change', function(){ recCaseFilter = this.value; renderRecoveryCaseList(); });
-  document.getElementById('recCaseSearch').addEventListener('input', function(){ recCaseSearch = this.value; renderRecoveryCaseList(); });
   document.addEventListener('click', function(e){
-    var g = e.target.closest('[data-rtab-go]'); if(g){ setRecTab(g.getAttribute('data-rtab-go')); window.scrollTo(0, 0); return; }
-    var c = e.target.closest('[data-rcasepick]');
-    if(c){ var id = c.getAttribute('data-rcasepick'); document.getElementById('recCaseSelect').value = id; selectRecoveryCase(id).then(renderRecoveryCaseList); renderRecoveryCaseList(); }
+    var g = e.target.closest('[data-rtab-go]'); if(g){ setRecTab(g.getAttribute('data-rtab-go')); window.scrollTo(0, 0); }
   });
 
   document.getElementById('recRoot').addEventListener('click', async function(e){

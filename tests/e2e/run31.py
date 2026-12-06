@@ -22,7 +22,7 @@ async def main():
         await pg.click('.nav-btn[data-view="dashboard"]'); await pg.wait_for_timeout(600)
         await pg.screenshot(path='c_dash.png')
         await pg.click('.nav-btn[data-view="letters"]'); await pg.wait_for_timeout(900)
-        await pg.click('#ldCaseCard [data-ltab-go="letter"]'); await pg.wait_for_timeout(900)
+        await pg.click('[data-ltab-btn="letter"]'); await pg.wait_for_timeout(900)
         print('ins hidden', await pg.eval_on_selector('#insPanel','e=>e.hidden'), 'dock hidden', await pg.eval_on_selector('#styleDock','e=>e.hidden'))
         await pg.screenshot(path='c_letter.png')
         await pg.select_option('#styleDock [data-dock="font_size"]', '13'); await pg.wait_for_timeout(400)

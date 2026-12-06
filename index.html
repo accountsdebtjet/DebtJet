@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap">
 <link rel="icon" type="image/svg+xml" href="assets/brand/debtjet-mark.svg" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="css/app.css?v=202612060959" />
+<link rel="stylesheet" href="css/app.css?v=202612061030" />
 
 <!-- AUTH -->
 <div class="auth-shell" id="authScreen">
@@ -103,39 +103,17 @@
     <section class="view" data-view="detail" hidden id="detailView"></section>
 
     <!-- LETTERS -->
-    <section class="view" data-view="letters" data-ltab="cases" hidden>
+    <section class="view" data-view="letters" data-ltab="letter" hidden>
+      <div class="cp-bar"><div id="ldPicker"></div><select id="letterCaseSelect" hidden aria-hidden="true"></select></div>
       <div class="stmt-tabs" role="tablist" aria-label="Letters of demand">
-        <button type="button" role="tab" class="active" aria-selected="true" data-ltab-btn="cases">Cases</button>
-        <button type="button" role="tab" aria-selected="false" data-ltab-btn="letter">Letter</button>
+        <button type="button" role="tab" class="active" aria-selected="true" data-ltab-btn="letter">Letter</button>
         <button type="button" role="tab" aria-selected="false" data-ltab-btn="templates">Templates</button>
         <button type="button" role="tab" aria-selected="false" data-ltab-btn="audit">Audit history</button>
       </div>
 
-      <!-- Cases tab -->
-      <div class="stab" data-ltab-panel="cases">
-        <div class="stmt-shell">
-          <div class="card">
-            <div class="card-head"><h3>Cases</h3><span style="font-size:11.5px;color:var(--text-faint);">Choose the case to write to</span></div>
-            <div class="card-body">
-              <div class="stmt-filter-bar">
-                <select id="ldCaseFilter" aria-label="Filter cases"><option value="open">Open cases</option><option value="no_letter">No letter sent yet</option><option value="all">All cases</option></select>
-                <input type="search" id="ldCaseSearch" placeholder="Search name or invoice…" aria-label="Search cases" />
-              </div>
-              <select id="letterCaseSelect" hidden aria-hidden="true"></select>
-              <div class="ld-case-list" id="ldCaseList"></div>
-            </div>
-          </div>
-          <div class="card stmt-sel-card">
-            <div class="card-head"><h3>Selected case</h3></div>
-            <div class="card-body" id="ldCaseCard"></div>
-          </div>
-        </div>
-      </div>
-
       <!-- Letter + Templates tabs share the editor and preview -->
-      <div class="stab" data-ltab-panel="work" hidden>
+      <div class="stab" data-ltab-panel="work">
         <div class="ld-top-bar card">
-          <div class="ld-case-now"><span class="k">Case</span><b id="ldCaseNow">—</b> <button type="button" class="linkbtn" data-ltab-go="cases">Change</button></div>
           <label>Template<select id="ldTplSelect"></select></label>
           <div class="ld-top-acts ld-letter-only">
             <button class="btn ai-btn" id="aiDraftLetterBtn" type="button"><svg class="dj-mark" width="16" height="14" viewBox="0 0 26 22" aria-hidden="true"><path d="M1 12 25 1 15 21 12 13Z" fill="#1E6FD9"/><path d="M1 12 25 1 12 13Z" fill="#FFC72C"/><path d="M12 13 15 21 13.5 14.2Z" fill="#0B2A5B"/></svg>Draft letter with DebtJet AI</button>
@@ -293,10 +271,10 @@
     </section>
 
     <!-- DEBTOR PORTAL PREVIEW -->
-    <section class="view" data-view="recovery" data-rtab="cases" hidden>
+    <section class="view" data-view="recovery" data-rtab="eligibility" hidden>
+      <div class="cp-bar"><div id="recPicker"></div><select id="recCaseSelect" hidden aria-hidden="true"></select></div>
       <div class="stmt-tabs rec-tabs" role="tablist" aria-label="Debt recovery">
-        <button type="button" role="tab" class="active" aria-selected="true" data-rtab-btn="cases">Cases</button>
-        <button type="button" role="tab" aria-selected="false" data-rtab-btn="eligibility">Eligibility <span class="rtab-b" data-rbadge="eligibility"></span></button>
+        <button type="button" role="tab" class="active" aria-selected="true" data-rtab-btn="eligibility">Eligibility <span class="rtab-b" data-rbadge="eligibility"></span></button>
         <button type="button" role="tab" aria-selected="false" data-rtab-btn="claim">Claim <span class="rtab-b" data-rbadge="claim"></span></button>
         <button type="button" role="tab" aria-selected="false" data-rtab-btn="evidence">Evidence <span class="rtab-b" data-rbadge="evidence"></span></button>
         <button type="button" role="tab" aria-selected="false" data-rtab-btn="disputes">Disputed facts <span class="rtab-b" data-rbadge="disputes"></span></button>
@@ -305,35 +283,9 @@
         <button type="button" role="tab" aria-selected="false" data-rtab-btn="audit">Audit history</button>
       </div>
 
-      <!-- Cases tab -->
-      <div class="stab" data-rtab-panel="cases">
-        <div class="card" id="recFiles" hidden style="margin-bottom:14px;">
-          <div class="card-head"><h3>Recovery files</h3><span class="hint-r">Files you have started, with the next date</span></div>
-          <div class="card-body" style="padding-top:0;"><table><thead><tr><th>Debtor</th><th>Forum</th><th>Status</th><th class="num">Claimed</th><th>File no.</th><th>Next date</th></tr></thead><tbody></tbody></table></div>
-        </div>
-        <div class="stmt-shell">
-          <div class="card">
-            <div class="card-head"><h3>Cases</h3><span style="font-size:11.5px;color:var(--text-faint);">Choose the case to recover</span></div>
-            <div class="card-body">
-              <div class="stmt-filter-bar">
-                <select id="recCaseFilter" aria-label="Filter cases"><option value="open">Open cases</option><option value="files">With a recovery file</option><option value="all">All cases</option></select>
-                <input type="search" id="recCaseSearch" placeholder="Search name or invoice…" aria-label="Search cases" />
-              </div>
-              <select id="recCaseSelect" hidden aria-hidden="true"></select>
-              <div class="ld-case-list" id="recCaseList"></div>
-            </div>
-          </div>
-          <div class="card stmt-sel-card">
-            <div class="card-head"><h3>Selected case</h3></div>
-            <div class="card-body" id="recCaseCard"></div>
-          </div>
-        </div>
-      </div>
-
       <!-- Step tabs share one workspace -->
-      <div class="stab" data-rtab-panel="work" hidden>
+      <div class="stab" data-rtab-panel="work">
         <div class="ld-top-bar card rec-top">
-          <div class="ld-case-now"><span class="k">Case</span><b id="recCaseNow">—</b> <button type="button" class="linkbtn" data-rtab-go="cases">Change</button></div>
           <label>State or territory<select id="recJurSelect">
             <option value="QLD">Queensland · QCAT</option><option value="ACT">ACT · ACAT</option><option value="NT">NT · NTCAT</option><option value="NSW">NSW · Local Court</option><option value="VIC">Victoria · Court or VCAT</option><option value="SA">SA · Magistrates Court</option><option value="WA">WA · Magistrates Court</option><option value="TAS">Tasmania · Magistrates Court</option>
           </select></label>
@@ -641,22 +593,23 @@
 
 
 <!-- App code: plain scripts, loaded in this order. See js/README.md. -->
-<script src="js/core.js?v=202612060959"></script>
-<script src="js/activity.js?v=202612060959"></script>
-<script src="js/cases.js?v=202612060959"></script>
-<script src="js/dashboard.js?v=202612060959"></script>
-<script src="js/case-log.js?v=202612060959"></script>
-<script src="js/shell.js?v=202612060959"></script>
-<script src="js/letters.js?v=202612060959"></script>
-<script src="js/portal-integrations.js?v=202612060959"></script>
-<script src="js/statements.js?v=202612060959"></script>
-<script src="js/charges.js?v=202612060959"></script>
-<script src="js/statement-templates.js?v=202612060959"></script>
-<script src="js/interest-fees.js?v=202612060959"></script>
-<script src="js/accounts.js?v=202612060959"></script>
-<script src="js/history.js?v=202612060959"></script>
-<script src="js/settings.js?v=202612060959"></script>
-<script src="js/letters-tabs.js?v=202612060959"></script>
-<script src="js/rec-procedures.js?v=202612060959"></script>
-<script src="js/recovery.js?v=202612060959"></script>
-<script src="js/main.js?v=202612060959"></script>
+<script src="js/core.js?v=202612061030"></script>
+<script src="js/activity.js?v=202612061030"></script>
+<script src="js/cases.js?v=202612061030"></script>
+<script src="js/dashboard.js?v=202612061030"></script>
+<script src="js/case-log.js?v=202612061030"></script>
+<script src="js/shell.js?v=202612061030"></script>
+<script src="js/letters.js?v=202612061030"></script>
+<script src="js/portal-integrations.js?v=202612061030"></script>
+<script src="js/statements.js?v=202612061030"></script>
+<script src="js/charges.js?v=202612061030"></script>
+<script src="js/statement-templates.js?v=202612061030"></script>
+<script src="js/interest-fees.js?v=202612061030"></script>
+<script src="js/accounts.js?v=202612061030"></script>
+<script src="js/history.js?v=202612061030"></script>
+<script src="js/settings.js?v=202612061030"></script>
+<script src="js/case-picker.js?v=202612061030"></script>
+<script src="js/letters-tabs.js?v=202612061030"></script>
+<script src="js/rec-procedures.js?v=202612061030"></script>
+<script src="js/recovery.js?v=202612061030"></script>
+<script src="js/main.js?v=202612061030"></script>

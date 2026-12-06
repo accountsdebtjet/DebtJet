@@ -1,0 +1,85 @@
+# Case picker (js/case-picker.js): one picker at the top of Letters of Demand and Debt Recovery replaces their Cases tabs.
+import asyncio, os, sys
+HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+APP='file://'+os.path.abspath(os.path.join(HERE,'..','..','index.html'))
+OUT=os.path.join(HERE,'out'); os.makedirs(OUT, exist_ok=True)
+CHROME=os.environ.get('CHROME_PATH') or None
+from check import check
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        pg = await b.new_page(viewport={'width':1400,'height':1000}); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        async def route(r):
+            u=r.request.url
+            if 'supabase' in u and u.endswith('.js'): await r.fulfill(path=os.path.join(HERE,'fake-supabase.js'), content_type='application/javascript')
+            elif u.startswith('file://'): await r.continue_()
+            else: await r.abort()
+        await pg.route('**/*', route)
+        await pg.goto(APP); await pg.wait_for_timeout(900)
+        # A second customer, so there is something to pick.
+        await pg.evaluate("""(async()=>{ const D=window.__DB, d={id:'d-hv',name:'Harbourview Dental',abn:null,contact_name:null,email:'x@example.com',phone:null,state:'NSW'};
+          const i={id:'i-hv1',debtor_id:'d-hv',case_id:'c-hv',invoice_number:'INV-9001',description:'Fit-out',amount:1250,issued_date:'2026-09-01',due_date:'2026-10-01',status:'open',source:'xero',external_id:'x-hv1',pay_url:null,debtors:d};
+          D.debtors.push(d); D.invoices.push(i);
+          D.cases.push({id:'c-hv',debtor_id:'d-hv',status:'new',interest_rate:0.1,opened_at:'2026-10-05',tribunal_body:null,debtors:d,invoices:[i],payments:[]});
+          await refreshAll(); })()"""); await pg.wait_for_timeout(600)
+
+        # Letters
+        await pg.click('.nav-btn[data-view="letters"]'); await pg.wait_for_timeout(900)
+        check(await pg.locator('[data-ltab-btn="cases"]').count() == 0, 'Letters: no Cases tab any more')
+        check(await pg.evaluate("!document.querySelector('[data-ltab-panel=work]').hidden"), 'Letters opens straight on the letter')
+        now = await pg.inner_text('#ldPicker .cp-now')
+        check(now == await pg.evaluate("currentLetterCase().debtor.name"), 'Picker shows the current case', now)
+        check('$' in await pg.inner_text('#ldPicker .cp-meta'), 'Picker shows what is owing')
+        await pg.click('#ldPicker .cp-btn'); await pg.wait_for_timeout(200)
+        check(await pg.evaluate("document.activeElement === document.querySelector('#ldPicker .cp-tools input')"), 'Opening the picker puts the cursor in search')
+        check(await pg.get_attribute('#ldPicker .cp-btn', 'aria-expanded') == 'true', 'Picker says it is open')
+        check(await pg.locator('#ldPicker .cp-row').count() == 2, 'Both open cases are listed')
+        await pg.screenshot(path=os.path.join(OUT,'run59_letters_open.png'))
+        await pg.fill('#ldPicker .cp-tools input', '9001'); await pg.wait_for_timeout(200)
+        rows = await pg.locator('#ldPicker .cp-row b').all_inner_texts()
+        check([r for r in rows if not r.startswith('$')] == ['Harbourview Dental'], 'Search by invoice number finds the case', rows)
+        await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(100)
+        check(await pg.evaluate("document.activeElement.classList.contains('cp-row')"), 'Arrow down moves into the list')
+        await pg.click('#ldPicker .cp-row[data-cp="c-hv"]'); await pg.wait_for_timeout(700)
+        check(await pg.evaluate("document.querySelector('#ldPicker .cp-pop').hidden"), 'Picking closes the list')
+        check(await pg.evaluate("currentLetterCase().id") == 'c-hv', 'Picking a case selects it for the letter')
+        check(await pg.inner_text('#ldPicker .cp-now') == 'Harbourview Dental', 'Picker shows the new case')
+        check('Harbourview Dental' in await pg.inner_text('#letterPaper'), 'The letter is addressed to the picked customer')
+        await pg.click('#ldPicker .cp-btn'); await pg.wait_for_timeout(150); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(150)
+        check(await pg.evaluate("document.querySelector('#ldPicker .cp-pop').hidden && document.activeElement === document.querySelector('#ldPicker .cp-btn')"), 'Escape closes the list and returns focus')
+        await pg.click('#ldPicker .cp-btn'); await pg.wait_for_timeout(150); await pg.mouse.click(700, 900); await pg.wait_for_timeout(150)
+        check(await pg.evaluate("document.querySelector('#ldPicker .cp-pop').hidden"), 'Clicking elsewhere closes the list')
+        await pg.click('[data-ltab-btn="audit"]'); await pg.wait_for_timeout(300)
+        check('Harbourview Dental' in await pg.inner_text('#ldAuditHint'), 'Audit history follows the picked case')
+        await pg.click('[data-ltab-btn="letter"]'); await pg.wait_for_timeout(300)
+        await pg.screenshot(path=os.path.join(OUT,'run59_letters.png'))
+
+        # Debt Recovery
+        await pg.click('.nav-btn[data-view="recovery"]'); await pg.wait_for_timeout(900)
+        check(await pg.locator('[data-rtab-btn="cases"]').count() == 0, 'Recovery: no Cases tab any more')
+        check(await pg.get_attribute('[data-rtab-btn="eligibility"]', 'aria-selected') == 'true', 'Recovery opens on Eligibility')
+        check('-->' not in await pg.inner_text('.view[data-view=recovery]') and '-->' not in await pg.inner_text('.view[data-view=letters]'), 'No stray markup text on the page')
+        check('no recovery file' in await pg.inner_text('#recPicker .cp-meta'), 'Picker says whether there is a recovery file')
+        await pg.click('#recPicker .cp-btn'); await pg.wait_for_timeout(200)
+        await pg.select_option('#recPicker .cp-tools select', 'files'); await pg.wait_for_timeout(200)
+        check(await pg.locator('#recPicker .cp-row').count() == 1, 'With a recovery file: only the current case stays listed (none have files)')
+        await pg.select_option('#recPicker .cp-tools select', 'open'); await pg.wait_for_timeout(200)
+        other = await pg.evaluate("cases.filter(c=>c.id!==recState.caseId)[0].id")
+        await pg.click('#recPicker .cp-row[data-cp="' + other + '"]'); await pg.wait_for_timeout(800)
+        check(await pg.evaluate("recState.caseId") == other, 'Picking a case selects it for recovery')
+        check(await pg.inner_text('#recPicker .cp-now') == await pg.evaluate("recCase().debtor.name"), 'Recovery picker shows the new case')
+        await pg.screenshot(path=os.path.join(OUT,'run59_recovery.png'))
+
+        await pg.set_viewport_size({'width':420,'height':900}); await pg.wait_for_timeout(300)
+        over = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        check(over <= 1, 'Picker fits a narrow screen', over)
+        await pg.click('#recPicker .cp-btn'); await pg.wait_for_timeout(200)
+        await pg.screenshot(path=os.path.join(OUT,'run59_narrow.png'))
+        await pg.keyboard.press('Escape')
+        await pg.set_viewport_size({'width':1400,'height':1000}); await pg.emulate_media(color_scheme='dark'); await pg.wait_for_timeout(300)
+        await pg.click('#recPicker .cp-btn'); await pg.wait_for_timeout(200)
+        await pg.screenshot(path=os.path.join(OUT,'run59_dark.png'))
+        print('errs', errs); check(not errs, 'No page errors', errs); await b.close()
+asyncio.run(main())

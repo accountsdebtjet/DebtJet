@@ -19,6 +19,7 @@ The app is plain JavaScript with no build step. `index.html` loads these files *
 | `accounts.js` | Accounts tab (owing and sent), Quick find |
 | `history.js` | History & correspondence panel, Account Statements tabs |
 | `settings.js` | Connect/import and PDF modals, Settings, colour picker, long descriptions |
+| `case-picker.js` | The case picker at the top of Letters of Demand and Debt Recovery |
 | `letters-tabs.js` | Letters of Demand tabs |
 | `rec-procedures.js` | Debt Recovery procedure library per forum: documents and what can happen next (▸ rows on Lodge & serve and Outcome) |
 | `recovery.js` | Debt Recovery (all states and territories) |
