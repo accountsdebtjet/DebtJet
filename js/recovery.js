@@ -1046,6 +1046,10 @@
       var file = m ? 'file ' + (REC_STATUS[m.status] || m.status).toLowerCase() + ' · ' + m.jurisdiction + (na && na.due ? ' · next ' + fmt(na.due) : '') : 'no recovery file';
       return escapeHtml((short ? '' : cpInvoices(c) + (c.debtor.state ? ' · ' + c.debtor.state : '') + ' · ') + file);
     },
+    cols: function(c){
+      var m = recFileOf(c.id), na = m ? recNextAction(m, c, null) : null;
+      return [['Recovery file', m ? '<span class="cp-file">' + escapeHtml(REC_STATUS[m.status] || m.status) + ' · ' + escapeHtml(m.jurisdiction) + '</span>' + (na && na.due ? '<span class="cp-sub">Next ' + escapeHtml(fmt(na.due)) + '</span>' : '') : '<span class="cp-none">Not started</span>']];
+    },
     current: function(){ return recState.caseId; },
     pick: function(id){
       document.getElementById('recCaseSelect').value = id;

@@ -82,6 +82,7 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [x] **TAS minor civil claim limit:** $15,000 under SR 2023/77 reg 3 (from 10 Dec 2023), confirmed by the research on 1 Dec 2026; two older court pages still say $5,000.
 
 ## Recently done
+- 6 Dec 2026 (night): case picker redesigned as a ledger strip. A select box (customer initials and name) fills the first cell, then Overdue (overdue invoices only, not ones yet to fall due), Invoices (number overdue and the oldest, in red from 90 days), and Last letter (Letters) or Recovery file (Debt Recovery). The CASE label and the amount in the picker line are gone (run59).
 - 6 Dec 2026 (evening): redesign phase 2 (D1) finished, in four parts:
   - Letters of Demand and Debt Recovery: the Cases tab is gone. One case picker sits at the top of both (name, amount owing, a short summary). Click it to search by name or invoice number and filter the list (run59).
   - Case page: total owing comes first. A side column holds Next step (what the records show, with one button: Review charges, Write a letter of demand, Open/Continue Debt Recovery or Send a statement) and a records checklist (terms, postal address, debtor type, ABN check, letter sent). The contact card moved into the same column. On a phone, Next step comes first and the contact card last (run60).

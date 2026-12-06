@@ -5,6 +5,10 @@ APP='file://'+os.path.abspath(os.path.join(HERE,'..','..','index.html'))
 OUT=os.path.join(HERE,'out'); os.makedirs(OUT, exist_ok=True)
 CHROME=os.environ.get('CHROME_PATH') or None
 from check import check
+import re
+def money(t):
+    m=re.search(r'\$([\d,]+\.\d\d)', t or '')
+    return float(m.group(1).replace(',','')) if m else None
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
@@ -31,7 +35,16 @@ async def main():
         check(await pg.evaluate("!document.querySelector('[data-ltab-panel=work]').hidden"), 'Letters opens straight on the letter')
         now = await pg.inner_text('#ldPicker .cp-now')
         check(now == await pg.evaluate("currentLetterCase().debtor.name"), 'Picker shows the current case', now)
-        check('$' in await pg.inner_text('#ldPicker .cp-meta'), 'Picker shows what is owing')
+        cols = await pg.locator('#ldPicker .cp-col .cp-k').all_inner_texts()
+        check([c.upper() for c in cols] == ['OVERDUE','INVOICES','LAST LETTER'], 'Letters strip: Overdue, Invoices, Last letter', cols)
+        over_exp = await pg.evaluate("currentLetterCase().invoices.filter(i=>i.daysOverdue>0).reduce((s,i)=>s+i.outstanding,0)")
+        over_txt = await pg.inner_text('#ldPicker .cp-col >> nth=0')
+        check(money(over_txt.split('\n')[-1]) is not None and abs(money(over_txt.split('\n')[-1]) - over_exp) < 0.01, 'Overdue leaves out invoices not yet due', [over_txt, over_exp])
+        check(await pg.evaluate("currentLetterCase().total") > over_exp, 'This customer has an invoice not yet due, so overdue is less than the total')
+        check(await pg.locator('#ldPicker .cp-btn .cp-ini').inner_text() == 'BL', 'Select box shows the initials')
+        check((await pg.inner_text('#ldPicker .cp-btn')).strip().endswith('Bluestone Legal') or 'Bluestone Legal' in await pg.inner_text('#ldPicker .cp-btn'), 'Select box shows just the name')
+        check('$' not in await pg.inner_text('#ldPicker .cp-btn'), 'No amount inside the select box')
+        check(await pg.locator('#ldPicker').get_by_text('Change case').count() == 0 and await pg.locator('#ldPicker .cp-k', has_text='Case').count() == 0, 'No Change case button and no Case heading')
         await pg.click('#ldPicker .cp-btn'); await pg.wait_for_timeout(200)
         check(await pg.evaluate("document.activeElement === document.querySelector('#ldPicker .cp-tools input')"), 'Opening the picker puts the cursor in search')
         check(await pg.get_attribute('#ldPicker .cp-btn', 'aria-expanded') == 'true', 'Picker says it is open')
@@ -61,7 +74,7 @@ async def main():
         check(await pg.locator('[data-rtab-btn="cases"]').count() == 0, 'Recovery: no Cases tab any more')
         check(await pg.get_attribute('[data-rtab-btn="eligibility"]', 'aria-selected') == 'true', 'Recovery opens on Eligibility')
         check('-->' not in await pg.inner_text('.view[data-view=recovery]') and '-->' not in await pg.inner_text('.view[data-view=letters]'), 'No stray markup text on the page')
-        check('no recovery file' in await pg.inner_text('#recPicker .cp-meta'), 'Picker says whether there is a recovery file')
+        check('Not started' in await pg.inner_text('#recPicker .cp-cols') and 'RECOVERY FILE' in (await pg.inner_text('#recPicker .cp-cols')).upper(), 'Recovery strip says whether there is a recovery file')
         await pg.click('#recPicker .cp-btn'); await pg.wait_for_timeout(200)
         await pg.select_option('#recPicker .cp-tools select', 'files'); await pg.wait_for_timeout(200)
         check(await pg.locator('#recPicker .cp-row').count() == 1, 'With a recovery file: only the current case stays listed (none have files)')

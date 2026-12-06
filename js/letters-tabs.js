@@ -27,6 +27,7 @@
     filters: [['open', 'Open cases'], ['no_letter', 'No letter sent yet'], ['all', 'All cases']],
     keep: function(c, f){ if(f === 'all') return true; if(caseDone(c.status)) return false; return f === 'no_letter' ? !ldLastLetter[c.id] : true; },
     meta: function(c){ var last = ldLastLetter[c.id]; return escapeHtml(cpInvoices(c)) + ' · ' + (last ? 'last letter ' + escapeHtml(fmt(last)) : 'no letter yet'); },
+    cols: function(c){ var last = ldLastLetter[c.id]; return [['Last letter', last ? escapeHtml(fmt(last)) : '<span class="cp-none">None yet</span>']]; },
     current: function(){ return document.getElementById('letterCaseSelect').value; },
     pick: function(id){ selectLetterCase(id); }
   });
