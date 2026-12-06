@@ -36,6 +36,7 @@ async def main():
         rng = await pg.inner_text(T + ' [data-band="r"] .dt-range')
         check(rng.split('\n')[0] == 'Before' and await pg.locator(T + ' [data-band="r"] .dt-brk').count() == 1, 'Scale dates on two lines with a bracket', rng)
         check(await pg.locator(T + ' .dt-legend .dt-key').count() == 4, 'Colour key has 4 entries')
+        check([x.strip() for x in await pg.locator(T + ' [data-dash-cols]').all_inner_texts()] == ['4 bands','8 bands'], 'Switch says 4 bands / 8 bands')
         # By customer: split across bands, small tiles, count badge and age bar only for several invoices
         name = await pg.evaluate("cases[0].debtor.name")
         bands_with = await pg.evaluate("n => [...document.querySelectorAll('#dashTimeline .dt-band')].filter(b=>[...b.querySelectorAll('.dt-front .dt-name')].some(x=>x.textContent===n)).length", name)
@@ -51,6 +52,9 @@ async def main():
         check(await pg.evaluate("document.querySelector('#dashTimeline .dt-card').classList.contains('flipped')"), 'Clicking a tile flips it')
         await pg.locator(T + ' .dt-card >> nth=0').screenshot(path=os.path.join(OUT,'run58_flipped.png'))
         await pg.screenshot(path=os.path.join(OUT,'run58_customer.png'), full_page=True)
+        links = await pg.evaluate("[...document.querySelectorAll('#dashTimeline .dt-card.flipped .dt-go')].map(b=>[b.getAttribute('aria-label'), !!b.querySelector('svg')])")
+        check([l[0] for l in links] == ['Open case','Interest & Fees','Account statement','Letter of demand','Debt Recovery'] and all(l[1] for l in links), 'Back of a tile links to other parts of the app with sidebar symbols', links)
+        check(await pg.evaluate("document.querySelector('#dashTimeline .dt-card.flipped .dt-go[data-dash-go=interest] svg').outerHTML === document.querySelector('.nav-btn[data-view=interest] svg').outerHTML"), 'Icons are the sidebar symbols')
         await pg.click(T + ' .dt-card.flipped .dt-back-main'); await pg.wait_for_timeout(600)
         check(not await pg.evaluate("document.querySelector('#dashTimeline .dt-card').classList.contains('flipped')"), 'Clicking again turns it back')
         # Fold one band, then the one fold-all button
@@ -74,6 +78,13 @@ async def main():
         await pg.click('[data-dash-mode="invoice"]'); await pg.wait_for_timeout(300)
         n_open = await pg.evaluate("cases.reduce((s,c)=>s+c.invoices.length,0)")
         check(await pg.locator(T + ' .dt-card').count() == n_open, 'By invoice: one tile per open invoice', n_open)
+        who = await pg.inner_text(T + ' .dt-card .dt-front .dt-who >> nth=0')
+        check(who == await pg.evaluate("cases[0].debtor.name"), 'By invoice: the customer name is on the front', who)
+        await pg.click(T + ' .dt-front >> nth=0'); await pg.wait_for_timeout(600)
+        await pg.locator(T + ' .dt-card.flipped').first.screenshot(path=os.path.join(OUT,'run58_invoice_back.png'))
+        await pg.click(T + ' .dt-card.flipped .dt-go[data-dash-go="interest"]'); await pg.wait_for_timeout(400)
+        check(await pg.evaluate("!document.querySelector('.view[data-view=interest]').hidden"), 'The Interest & Fees symbol goes to Interest & Fees')
+        await pg.evaluate("showView('dashboard'); setActiveNav('dashboard'); renderDashboard()"); await pg.wait_for_timeout(300)
         await pg.screenshot(path=os.path.join(OUT,'run58_invoice.png'), full_page=True)
         # Busy band: more than 20 items switches to compact rows
         await pg.evaluate("""(async()=>{ const D=window.__DB; const base=D.invoices.find(i=>i.case_id===cases[0].id);
