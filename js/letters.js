@@ -325,7 +325,7 @@
     sel.innerHTML = (mine.length ? '<optgroup label="Your templates">'+mine.map(function(t){ return '<option value="'+escapeHtml(t.id)+'"'+(ldKey === t.id ? ' selected' : '')+'>'+escapeHtml(t.name)+' · '+escapeHtml(TPL_LABEL[t.stage || t.type] || '')+'</option>'; }).join('')+'</optgroup>' : '') + groups;
     var custom = ldKey && ldKey.indexOf('builtin:') !== 0;
     document.getElementById('ldDeleteBtn').hidden = !custom;
-    document.getElementById('ldStatus').textContent = (ldDirty ? 'Unsaved changes · ' : '') + (ldAi ? 'AI-drafted text · ' : '') + (custom ? 'Your template' : 'Built-in template: “Save as new” keeps your own copy') + (ldTpl && ldTpl.description ? ' — ' + ldTpl.description : '');
+    document.getElementById('ldStatus').textContent = [ldDirty ? 'Unsaved changes' : '', ldAi ? 'AI-drafted text' : '', typeof ldPane !== 'undefined' && ldPane === 'templates' ? (custom ? 'Your template' : 'Built-in template: “Save as new” keeps your own copy') : '', ldTpl && ldTpl.description ? ldTpl.description : ''].filter(Boolean).join(' · ');
   }
   function renderLetterCaseOptions(){
     var sel = document.getElementById('letterCaseSelect');
@@ -640,16 +640,35 @@
       ldAi = true; ldDirty = true; ldTab = 'content';
       renderLetterTemplateSelect(); renderLetterEditor(); renderLetterPreview();
       toast('AI draft ready. ' + (d.draft.recommendation || 'Read and edit it before sending.'));
-    } finally { btn.disabled = false; btn.innerHTML = AI_MARK + 'Draft letter with DebtJet AI'; }
+    } finally { btn.disabled = false; btn.innerHTML = AI_MARK + 'Draft with DebtJet AI'; }
   });
 
   // ---- Print and send (records the letter, with an exact snapshot)
   document.getElementById('ldPrintBtn').addEventListener('click', function(){ window.print(); });
-  document.getElementById('ldSendBtn').addEventListener('click', async function(){
+  // Record as sent: the button opens a small menu asking how the letter went out.
+  var SEND_VIA_LABEL = { google_workspace: 'email from Google Workspace', outlook: 'email from Outlook', post: 'post', hand: 'by hand' };
+  function ldSendMenu(open){
+    var m = document.getElementById('ldSendMenu'), b = document.getElementById('ldSendBtn');
+    m.hidden = !open; b.setAttribute('aria-expanded', String(!!open));
+    if(open){ var f = m.querySelector('[data-send-via]'); if(f) f.focus(); }
+  }
+  document.getElementById('ldSendBtn').addEventListener('click', function(){ ldSendMenu(document.getElementById('ldSendMenu').hidden); });
+  document.getElementById('ldSendMenu').addEventListener('click', function(e){
+    var it = e.target.closest('[data-send-via]'); if(!it) return;
+    ldSendMenu(false); document.getElementById('sendVia').value = it.getAttribute('data-send-via'); recordLetterSent();
+  });
+  document.getElementById('ldSendMenu').addEventListener('keydown', function(e){
+    var items = Array.prototype.slice.call(this.querySelectorAll('[data-send-via]')), i = items.indexOf(document.activeElement);
+    if(e.key === 'Escape'){ e.preventDefault(); ldSendMenu(false); document.getElementById('ldSendBtn').focus(); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+  document.addEventListener('mousedown', function(e){ var m = document.getElementById('ldSendMenu'); if(!m.hidden && !e.target.closest('.ld-send')) ldSendMenu(false); });
+  async function recordLetterSent(){
     var c = currentLetterCase(); if(!c || !ldTpl){ toast('Nothing to send yet.'); return; }
     var st = ldSettings(), m = buildLetterModel(c, st);
     var checks = (letterFlags || []).concat(letterChecks(m, ldTpl, st)).filter(function(f){ return f.level === 'stop' || f.level === 'caution'; });
-    if(checks.length && !window.confirm('Before sending, note:\n\n• ' + checks.map(function(f){ return f.message; }).join('\n• ') + '\n\nRecord this letter as sent anyway?')) return;
+    if(checks.length && !await djAsk('Before recording, note:\n\n• ' + checks.map(function(f){ return f.message; }).join('\n• ') + '\n\nRecord this letter as sent anyway?', { ok: 'Record as sent' })) return;
     var sendVia = document.getElementById('sendVia').value;
     var subject = fillLetterText(ldTpl.subject || '', m.vars, true);
     var bodyText = ldTpl.blocks.filter(function(b){ return !b.off && (b.type === 'text' || b.type === 'heading'); }).map(function(b){ return fillLetterText(b.text || '', m.vars, true); }).join('\n\n');
@@ -661,11 +680,20 @@
     await sb.from('case_events').insert({ org_id: currentOrg.id, case_id: c.id, event_type: 'letter_sent', title: (ldTpl.name || 'Letter') + ' sent' + (ldAi ? ' (AI-drafted)' : ''), body: 'Ref ' + m.ref + ' · ' + money(m.totals.total) + ' · via ' + sendVia, created_by: session.user.id });
     var stTo = { reminder: 'reminder_sent', second_reminder: 'reminder_sent', first_demand: 'letter_sent', final_demand: 'final_demand_sent', pre_legal: 'final_demand_sent' }[ldTpl.stage];
     if(stTo && await caseAdvance(c.id, stTo, (ldTpl.name || 'Letter') + ' recorded as sent.')) renderCasesTable(currentCaseFilter || 'all');
-    toast('Recorded “' + ldTpl.name + '” as sent to ' + c.debtor.name + '.');
+    toast('Recorded “' + ldTpl.name + '” as sent to ' + c.debtor.name + ' by ' + (SEND_VIA_LABEL[sendVia] || sendVia) + '.');
     ldLastLetter[c.id] = new Date().toISOString();
     await loadChargeContext(); refreshSentLetters();
     histState.letters && (histState.letters.loadedKey = null); loadHistory('letters', [c.debtor.id], true);
-  });
+  }
+  // Show or hide the letter preview, so the rest of the screen can be read without it. Remembered on this device.
+  function ldPaperShown(){ try { return localStorage.getItem('dj.ld.paper') !== 'hidden'; } catch(e){ return true; } }
+  function ldApplyPaper(){
+    var on = ldPaperShown(), b = document.getElementById('ldPaperTog');
+    document.getElementById('letterPaper').hidden = !on;
+    b.setAttribute('aria-expanded', String(on)); b.querySelector('span').textContent = on ? 'Hide letter' : 'Show letter';
+  }
+  document.getElementById('ldPaperTog').addEventListener('click', function(){ try { localStorage.setItem('dj.ld.paper', ldPaperShown() ? 'hidden' : 'shown'); } catch(e){} ldApplyPaper(); });
+  ldApplyPaper();
   var sentLetterRows = [];
   async function refreshSentLetters(){
     var r = await sb.from('letters').select('id, sent_at, type, subject, send_via, status, snapshot, cases(debtors(name))').eq('org_id', currentOrg.id).order('sent_at', { ascending: false }).limit(15);

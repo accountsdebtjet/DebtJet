@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap">
 <link rel="icon" type="image/svg+xml" href="assets/brand/debtjet-mark.svg" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="css/app.css?v=202612061243" />
+<link rel="stylesheet" href="css/app.css?v=202612061308" />
 
 <!-- AUTH -->
 <div class="auth-shell" id="authScreen">
@@ -114,12 +114,25 @@
       <!-- Letter + Templates tabs share the editor and preview -->
       <div class="stab" data-ltab-panel="work">
         <div class="ld-top-bar card">
-          <label>Template<select id="ldTplSelect"></select></label>
+          <div class="ld-write">
+            <label>Template<select id="ldTplSelect"></select></label>
+            <button class="btn ai-btn ld-letter-only" id="aiDraftLetterBtn" type="button"><svg class="dj-mark" width="16" height="14" viewBox="0 0 26 22" aria-hidden="true"><path d="M1 12 25 1 15 21 12 13Z" fill="#1E6FD9"/><path d="M1 12 25 1 12 13Z" fill="#FFC72C"/><path d="M12 13 15 21 13.5 14.2Z" fill="#0B2A5B"/></svg>Draft with DebtJet AI</button>
+          </div>
           <div class="ld-top-acts ld-letter-only">
-            <button class="btn ai-btn" id="aiDraftLetterBtn" type="button"><svg class="dj-mark" width="16" height="14" viewBox="0 0 26 22" aria-hidden="true"><path d="M1 12 25 1 15 21 12 13Z" fill="#1E6FD9"/><path d="M1 12 25 1 12 13Z" fill="#FFC72C"/><path d="M12 13 15 21 13.5 14.2Z" fill="#0B2A5B"/></svg>Draft letter with DebtJet AI</button>
-            <button class="btn" id="ldPrintBtn" type="button">Print / PDF</button>
-            <select id="sendVia" aria-label="Send via"><option value="google_workspace">Google Workspace</option><option value="outlook">Outlook</option><option value="post">Post</option><option value="hand">By hand</option></select>
-            <button class="btn primary" id="ldSendBtn" type="button">Record as sent</button>
+            <button class="btn ld-out" id="ldPrintBtn" type="button" title="Print the letter"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/><path d="M17.5 12h.01"/></svg>Print</button>
+            <button class="btn ld-out" id="ldPdfBtn" type="button" data-pdf-preview="letter" title="Preview and download the letter as a PDF"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M12 10.5v6.5M9.2 14.3 12 17l2.8-2.7"/></svg>PDF</button>
+            <span class="ld-sep" aria-hidden="true"></span>
+            <span class="ld-send">
+              <button class="btn primary" id="ldSendBtn" type="button" aria-haspopup="menu" aria-expanded="false">Record as sent<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <div class="ld-send-menu" id="ldSendMenu" role="menu" aria-label="How it was sent" hidden>
+                <div class="ld-send-h">How did it go out?</div>
+                <button type="button" role="menuitem" data-send-via="google_workspace">Emailed from Google Workspace</button>
+                <button type="button" role="menuitem" data-send-via="outlook">Emailed from Outlook</button>
+                <button type="button" role="menuitem" data-send-via="post">Posted</button>
+                <button type="button" role="menuitem" data-send-via="hand">Handed over in person</button>
+              </div>
+            </span>
+            <select id="sendVia" hidden aria-hidden="true"><option value="google_workspace">Google Workspace</option><option value="outlook">Outlook</option><option value="post">Post</option><option value="hand">By hand</option></select>
           </div>
           <div class="ld-status" id="ldStatus"></div>
         </div>
@@ -139,7 +152,7 @@
             </div>
           </div>
           <div>
-            <div class="paper-head"><span>Preview</span><button class="btn sm" type="button" data-pdf-preview="letter">📄 Preview PDF</button></div>
+            <div class="paper-head"><span>Preview</span><button class="btn sm ld-paper-tog" id="ldPaperTog" type="button" aria-controls="letterPaper" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Hide letter</span></button></div>
             <div class="ai-flags ld-flags" id="letterFlags"></div>
             <div class="letter-paper" id="letterPaper"></div>
           </div>
@@ -593,23 +606,23 @@
 
 
 <!-- App code: plain scripts, loaded in this order. See js/README.md. -->
-<script src="js/core.js?v=202612061243"></script>
-<script src="js/activity.js?v=202612061243"></script>
-<script src="js/cases.js?v=202612061243"></script>
-<script src="js/dashboard.js?v=202612061243"></script>
-<script src="js/case-log.js?v=202612061243"></script>
-<script src="js/shell.js?v=202612061243"></script>
-<script src="js/letters.js?v=202612061243"></script>
-<script src="js/portal-integrations.js?v=202612061243"></script>
-<script src="js/statements.js?v=202612061243"></script>
-<script src="js/charges.js?v=202612061243"></script>
-<script src="js/statement-templates.js?v=202612061243"></script>
-<script src="js/interest-fees.js?v=202612061243"></script>
-<script src="js/accounts.js?v=202612061243"></script>
-<script src="js/history.js?v=202612061243"></script>
-<script src="js/settings.js?v=202612061243"></script>
-<script src="js/case-picker.js?v=202612061243"></script>
-<script src="js/letters-tabs.js?v=202612061243"></script>
-<script src="js/rec-procedures.js?v=202612061243"></script>
-<script src="js/recovery.js?v=202612061243"></script>
-<script src="js/main.js?v=202612061243"></script>
+<script src="js/core.js?v=202612061308"></script>
+<script src="js/activity.js?v=202612061308"></script>
+<script src="js/cases.js?v=202612061308"></script>
+<script src="js/dashboard.js?v=202612061308"></script>
+<script src="js/case-log.js?v=202612061308"></script>
+<script src="js/shell.js?v=202612061308"></script>
+<script src="js/letters.js?v=202612061308"></script>
+<script src="js/portal-integrations.js?v=202612061308"></script>
+<script src="js/statements.js?v=202612061308"></script>
+<script src="js/charges.js?v=202612061308"></script>
+<script src="js/statement-templates.js?v=202612061308"></script>
+<script src="js/interest-fees.js?v=202612061308"></script>
+<script src="js/accounts.js?v=202612061308"></script>
+<script src="js/history.js?v=202612061308"></script>
+<script src="js/settings.js?v=202612061308"></script>
+<script src="js/case-picker.js?v=202612061308"></script>
+<script src="js/letters-tabs.js?v=202612061308"></script>
+<script src="js/rec-procedures.js?v=202612061308"></script>
+<script src="js/recovery.js?v=202612061308"></script>
+<script src="js/main.js?v=202612061308"></script>

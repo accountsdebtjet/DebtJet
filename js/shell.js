@@ -500,7 +500,7 @@
     document.documentElement.style.setProperty('--ins-bottom', Math.min(bottom, dockShown ? dock.offsetHeight : 0) + 'px');
     document.querySelector('.app').classList.toggle('ins-open', !panel.hidden && !panel.classList.contains('peek'));
   }
-  var shellWasNarrow = null;
+  var shellWasNarrow = shellNarrow();
   window.addEventListener('resize', function(){ var n = shellNarrow(); if(shellWasNarrow !== null && n !== shellWasNarrow) shellRefresh(); shellWasNarrow = n; placeInsPanel(); });
   window.addEventListener('scroll', function(){ placeInsPanel(); }, { passive: true });
   function shellRefresh(){

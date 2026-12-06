@@ -1,0 +1,63 @@
+# Letters top bar: template and Draft with DebtJet AI on the left; Print, PDF and Record as sent (with a how-it-went-out menu) on the right; show or hide the letter.
+import asyncio, os, sys
+HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+APP='file://'+os.path.abspath(os.path.join(HERE,'..','..','index.html'))
+OUT=os.path.join(HERE,'out'); os.makedirs(OUT, exist_ok=True)
+CHROME=os.environ.get('CHROME_PATH') or None
+from check import check
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        pg = await b.new_page(viewport={'width':1400,'height':1000}); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        async def route(r):
+            u=r.request.url
+            if 'supabase' in u and u.endswith('.js'): await r.fulfill(path=os.path.join(HERE,'fake-supabase.js'), content_type='application/javascript')
+            elif u.startswith('file://'): await r.continue_()
+            else: await r.abort()
+        await pg.route('**/*', route)
+        await pg.goto(APP); await pg.wait_for_timeout(900)
+        await pg.evaluate("localStorage.removeItem('dj.ld.paper'); showView('letters'); setActiveNav('letters')"); await pg.wait_for_timeout(1200)
+        check(await pg.locator('#aiDraftLetterBtn .dj-mark').count() == 1 and 'Draft with DebtJet AI' in await pg.inner_text('#aiDraftLetterBtn'), 'AI button shows the DebtJet mark and name')
+        check(await pg.locator('#ldPrintBtn svg').count() == 1 and (await pg.inner_text('#ldPrintBtn')).strip() == 'Print', 'Print has an icon and the word')
+        check(await pg.locator('#ldPdfBtn svg').count() == 1 and (await pg.inner_text('#ldPdfBtn')).strip() == 'PDF', 'PDF has an icon and the word')
+        check(await pg.locator('[data-pdf-preview="letter"]').count() == 1, 'Only one PDF button (no duplicate Preview PDF)')
+        check(await pg.is_hidden('#sendVia'), 'No unlabelled send-via box')
+        check('Save as new' not in await pg.inner_text('#ldStatus'), 'The Save-as-new note is not on the Letter tab')
+        col = await pg.evaluate("getComputedStyle(document.getElementById('ldSendBtn')).backgroundColor")
+        check(col == 'rgb(31, 58, 147)', 'Record as sent is royal blue', col)
+        check(await pg.evaluate("getComputedStyle(document.getElementById('ldPrintBtn')).color") == 'rgb(31, 58, 147)', 'Other buttons are royal blue too')
+        before = await pg.evaluate("window.__DB.letters.length")
+        await pg.click('#ldSendBtn'); await pg.wait_for_timeout(200)
+        check(await pg.is_visible('#ldSendMenu') and await pg.get_attribute('#ldSendBtn','aria-expanded') == 'true', 'Record as sent opens a menu')
+        check([t.strip() for t in await pg.locator('#ldSendMenu [data-send-via]').all_inner_texts()] == ['Emailed from Google Workspace','Emailed from Outlook','Posted','Handed over in person'], 'Menu asks how it went out')
+        check(await pg.evaluate("document.activeElement.getAttribute('data-send-via')") == 'google_workspace', 'Focus moves into the menu')
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(150)
+        check(await pg.is_hidden('#ldSendMenu') and await pg.evaluate("document.activeElement.id") == 'ldSendBtn', 'Escape closes the menu')
+        check(await pg.evaluate("window.__DB.letters.length") == before, 'Opening the menu records nothing')
+        await pg.click('#ldSendBtn'); await pg.click('#ldSendMenu [data-send-via="post"]'); await pg.wait_for_timeout(500)
+        if await pg.locator('.dj-ask [data-ask="yes"]').count():
+            check('Record as sent' in await pg.inner_text('.dj-ask [data-ask="yes"]'), 'The warning dialog names the action')
+            await pg.click('.dj-ask [data-ask="yes"]'); await pg.wait_for_timeout(800)
+        last = await pg.evaluate("window.__DB.letters[window.__DB.letters.length-1]")
+        check(await pg.evaluate("window.__DB.letters.length") == before + 1 and last.get('send_via') == 'post', 'Choosing Posted records the letter as sent by post', last.get('send_via'))
+        await pg.screenshot(path=os.path.join(OUT,'run63_bar.png'))
+        await pg.click('#ldPaperTog'); await pg.wait_for_timeout(200)
+        check(await pg.is_hidden('#letterPaper') and (await pg.inner_text('#ldPaperTog')).strip() == 'Show letter', 'Hide letter hides the letter preview')
+        check(await pg.is_visible('#letterFlags'), 'Notices stay visible with the letter hidden')
+        await pg.reload(); await pg.wait_for_timeout(1000); await pg.evaluate("showView('letters'); setActiveNav('letters')"); await pg.wait_for_timeout(800)
+        check(await pg.is_hidden('#letterPaper'), 'The choice is remembered')
+        await pg.click('#ldPaperTog'); await pg.wait_for_timeout(200)
+        check(await pg.is_visible('#letterPaper'), 'Show letter brings it back')
+        await pg.click('[data-ltab-btn="templates"]'); await pg.wait_for_timeout(400)
+        check('Save as new' in await pg.inner_text('#ldStatus') or 'Your template' in await pg.inner_text('#ldStatus'), 'The template note shows on the Templates tab')
+        await pg.click('[data-ltab-btn="letter"]'); await pg.wait_for_timeout(300)
+        await pg.emulate_media(color_scheme='dark'); await pg.wait_for_timeout(300)
+        await pg.screenshot(path=os.path.join(OUT,'run63_dark.png'))
+        await pg.set_viewport_size({'width':420,'height':900}); await pg.wait_for_timeout(300)
+        over = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        check(over <= 1, 'Fits a narrow screen', over)
+        await pg.screenshot(path=os.path.join(OUT,'run63_narrow.png'))
+        print('errs', errs); check(not errs, 'No page errors', errs); await b.close()
+asyncio.run(main())

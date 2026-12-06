@@ -15,6 +15,7 @@
     if(t === 'letter'){ ldTab = 'content'; renderLetterEditor(); }
     if(t === 'templates'){ if(ldTab === 'content') ldTab = 'design'; renderLetterEditor(); }
     if(curView === 'letters') renderStyleDock();
+    if(typeof renderLetterTemplateSelect === 'function' && typeof ldTpl !== 'undefined' && ldTpl) renderLetterTemplateSelect();
     if(t === 'audit'){
       var h = document.getElementById('hist-letters'); if(!h.open) h.open = true;
       var c = currentLetterCase();
