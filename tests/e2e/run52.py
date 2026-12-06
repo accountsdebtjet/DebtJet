@@ -55,7 +55,7 @@ async def main():
         await pg.evaluate("termsAccepts.push.apply(termsAccepts, window.__keepAcc)")
         # Approve-first mode: charges show as waiting and are left out of the total.
         await pg.evaluate("orgCharges.apply_mode='manual'; openCase(%r)" % cid); await pg.wait_for_timeout(800)
-        check(await pg.locator('.case-sum .cs-note').count() == 1, 'Waiting-for-approval note shows')
+        check('waiting for your approval' in await pg.inner_text('.case-next') and await pg.locator('.case-next [data-cs-review]').count() == 1, 'Next step says charges are waiting for approval')
         check(await pg.locator('.case-sum .cs-pend').count() >= 1, 'Rows show charges to approve')
         big2 = money(await pg.inner_text('.cs-big'))
         prin = await pg.evaluate("cases.find(c=>c.id===%r).invoices.reduce((s,i)=>s+i.outstanding,0)" % cid)

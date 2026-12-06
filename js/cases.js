@@ -359,10 +359,44 @@
         + '<div><span class="cs-k">Not due yet</span><b>' + (soon.length ? money(r2(soon.reduce(function(s, r){ return s + r.i.outstanding; }, 0))) : '—') + '</b><em>' + plural(soon.length, 'invoice') + '</em></div>'
         + '<div><span class="cs-k">Interest &amp; fees</span><b>' + money(r2(interest + fees)) + '</b><em>' + (pending ? money(pending) + ' waiting for approval' : 'Included in the total') + '</em></div>'
       + '</div>'
-      + (pending ? '<div class="cs-note"><span>' + money(pending) + ' of interest and fees is waiting for your approval, so it isn’t in the total yet.</span><button class="btn sm" data-cs-review>Review charges</button></div>' : '')
       + '<div class="cs-scroll"><table class="cs-t"><thead><tr><th scope="col">Invoice</th><th scope="col" class="cs-sm-hide">Due</th><th scope="col">Status</th><th scope="col" class="num cs-sm-hide">Amount</th><th scope="col" class="num cs-sm-hide">Interest &amp; fees</th><th scope="col" class="num">Owing</th></tr></thead><tbody>'
       + rows.map(function(r){ var i = r.i; return '<tr><td>' + escapeHtml(i.invoice_number || '—') + '</td><td class="cs-sm-hide">' + (i.due_date ? fmt(i.due_date) : '—') + '</td><td>' + ageTxt(i) + '</td><td class="num cs-sm-hide">' + money(i.outstanding) + '</td><td class="num cs-sm-hide">' + chTxt(r) + '</td><td class="num">' + money(r2(i.outstanding + r.applied)) + '</td></tr>'; }).join('')
       + '<tr class="tot"><td class="cs-tot-l">Total owing</td><td class="cs-sm-hide"></td><td></td><td class="num cs-sm-hide">' + money(principal) + '</td><td class="num cs-sm-hide">' + money(r2(interest + fees)) + '</td><td class="num"><span>' + money(total) + '</span></td></tr></tbody></table></div></section>';
+  }
+  // Next step: what the records show for this case, and the DebtJet screen that deals with it. Facts only, no advice.
+  function caseNextStep(c){
+    var d = c.debtor || {}, did = d.id, today = localTodayISO();
+    var pending = r2((c.invoices || []).reduce(function(s, i){
+      var ch = invoiceCharges({ id: i.id, case_id: c.id, debtor_id: did, issued_date: i.issued_date, due_date: i.due_date, balance: i.outstanding });
+      return s + (ch.state === 'pending' ? (ch.interest || 0) + (ch.feeTotal || 0) : 0);
+    }, 0));
+    var over = (c.invoices || []).filter(function(i){ return i.daysOverdue > 0; });
+    var notDue = (c.invoices || []).filter(function(i){ return !(i.daysOverdue > 0) && i.due_date; }).sort(function(a, b){ return a.due_date.localeCompare(b.due_date); });
+    var oldest = over.reduce(function(m, i){ return Math.max(m, i.daysOverdue); }, 0);
+    var m = (typeof recMatters !== 'undefined' ? recMatters : []).filter(function(x){ return x.case_id === c.id; })[0] || null;
+    var last = typeof ldLastLetter !== 'undefined' ? ldLastLetter[c.id] : null;
+    var n = function(k, w){ return k + ' ' + w + (k === 1 ? '' : 's'); };
+    var step;
+    if(caseDone(c.status)) step = { text: 'This case is marked ' + escapeHtml((STATUS_LABEL[c.status] || c.status).toLowerCase()) + '.' };
+    else if(pending > 0) step = { text: '<b>' + money(pending) + '</b> of interest and fees is waiting for your approval, so it isn’t in the total yet.', btn: '<button class="btn primary" type="button" data-cs-review>Review charges</button>' };
+    else if(m){
+      var na = recNextAction(m, c, null);
+      step = { text: 'Recovery file: <b>' + escapeHtml(REC_STATUS[m.status] || m.status) + '</b>' + (na.due ? ', next date ' + escapeHtml(fmt(na.due)) : '') + '.', btn: '<button class="btn primary" type="button" data-cs-next="recovery">Continue recovery</button>' };
+    }
+    else if(!over.length) step = { text: notDue.length ? 'Nothing overdue. The next invoice is due ' + escapeHtml(fmt(notDue[0].due_date)) + '.' : 'Nothing overdue.', btn: '<button class="btn" type="button" data-cs-next="statement">Send a statement</button>' };
+    else if(!last) step = { text: n(over.length, 'invoice') + ' overdue, the oldest by ' + n(oldest, 'day') + '. No letter of demand recorded yet.', btn: '<button class="btn primary" type="button" data-cs-next="letter">Write a letter of demand</button>' };
+    else step = { text: 'Letter of demand sent ' + escapeHtml(fmt(last)) + ' (' + n(Math.max(0, isoDiff(today, String(last).slice(0, 10))), 'day') + ' ago). ' + n(over.length, 'invoice') + ' still overdue.', btn: '<button class="btn primary" type="button" data-cs-next="recovery">Open Debt Recovery</button>' };
+    var terms = did ? resolveTerms(did, null) : { ok: false };
+    var person = isPerson(d);
+    var facts = [
+      [terms.ok, terms.ok ? 'Accepted terms on file' : 'No accepted terms on file'],
+      [!!postalLines(d).length, postalLines(d).length ? 'Postal address on file' : 'No postal address'],
+      [!!d.debtor_kind, d.debtor_kind ? 'Debtor type: ' + (DEBTOR_KIND_LABEL[d.debtor_kind] || d.debtor_kind) : 'Debtor type not set'],
+      person ? null : [!!(d.abn && d.abr_checked_at && d.name_check === 'match'), !d.abn ? 'No ABN on file' : d.abr_checked_at ? (d.name_check === 'match' ? 'ABN checked on the register' : 'ABN checked: needs a look') : 'ABN not checked yet'],
+      [!!last, last ? 'Letter of demand sent ' + fmt(last) : 'No letter of demand yet']
+    ].filter(Boolean);
+    return '<section class="case-next rail-sec"><h3>Next step</h3><p>' + step.text + '</p>' + (step.btn ? '<div class="case-next-act">' + step.btn + '</div>' : '')
+      + '<ul class="case-facts" aria-label="Records">' + facts.map(function(f){ return '<li class="' + (f[0] ? 'ok' : 'no') + '"><span aria-hidden="true">' + (f[0] ? '✓' : '–') + '</span>' + escapeHtml(f[1]) + '</li>'; }).join('') + '</ul></section>';
   }
   async function openCase(id){
     var c = cases.filter(function(x){return x.id===id;})[0];
@@ -374,14 +408,18 @@
     var feed = await actLoad({ caseId: id, debtorId: c.debtor.id });
     var html = ''
       +'<button class="back-link" id="backToCases">← Back to Debtors &amp; Cases</button>'
-      +'<div class="detail-head"><div><h2>'+escapeHtml(c.debtor.name)+' '+nameCheckBadge(c.debtor, true)+'</h2><div class="meta">'+(c.debtor.legal_name ? escapeHtml(c.debtor.legal_name)+' · ' : '')+'ABN '+escapeHtml(c.debtor.abn ? fmtAbn(c.debtor.abn) : '—')+'</div></div>'
+      +'<div class="detail-head"><div><h2>'+escapeHtml(c.debtor.name)+' '+nameCheckBadge(c.debtor, true)+'</h2><div class="meta">'+[c.debtor.legal_name ? escapeHtml(c.debtor.legal_name) : '', isPerson(c.debtor) ? '' : 'ABN '+escapeHtml(c.debtor.abn ? fmtAbn(c.debtor.abn) : '—'), escapeHtml(c.debtor.state || ''), c.opened_at ? 'Case opened '+escapeHtml(fmt(c.opened_at)) : ''].filter(Boolean).join(' · ')+' '+pill(c.status)+'</div></div>'
         +'<div class="action-row"><button class="btn" id="openRecoveryBtn">Debt Recovery</button><button class="btn primary" data-goto="letters" data-preselect="'+c.id+'">Send letter of demand</button></div></div>'
-      +'<div id="contactCard" style="margin-bottom:16px;"></div>'
+      +'<div class="case-grid"><div class="case-main">'
       + caseSummaryHtml(c, events)
       +'<div id="casePaymentsBox"></div>'
-      +'<div id="caseNotesBox"></div>';
+      +'<div id="caseNotesBox"></div>'
+      +'</div><aside class="case-rail" aria-label="Next step and contact">'
+      + caseNextStep(c)
+      +'<div id="contactCard"></div>'
+      +'</aside></div>';
     document.getElementById('detailView').innerHTML = html;
-    showView('detail');
+    showView('detail'); setActiveNav('cases');
     ccEditing = false; ccSearch = null;
     await loadDebtorContacts(c.debtor.id);
     renderContactCard(c); wireContactCard(c);
@@ -390,6 +428,13 @@
     if(termsBtn) termsBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('terms'); });
     var reviewBtn = document.getElementById('detailView').querySelector('[data-cs-review]');
     if(reviewBtn) reviewBtn.addEventListener('click', function(){ showView('interest'); setActiveNav('interest'); showChargeTab('invoices'); });
+    var nextBtn = document.getElementById('detailView').querySelector('[data-cs-next]');
+    if(nextBtn) nextBtn.addEventListener('click', function(){
+      var a = this.getAttribute('data-cs-next');
+      if(a === 'letter'){ selectLetterCase(c.id); showView('letters'); setActiveNav('letters'); setLetterTab('letter'); }
+      else if(a === 'recovery'){ recState.caseId = c.id; showView('recovery'); setActiveNav('recovery'); setRecTab(recBestTab(recFileOf(c.id))); }
+      else if(a === 'statement'){ showView('statements'); setActiveNav('statements'); setStmtTab('contacts'); focusAccount({ type: 'debtor', id: c.debtor.id }); }
+    });
     var gotoBtn = document.getElementById('detailView').querySelector('[data-goto]');
     if(gotoBtn) gotoBtn.addEventListener('click', function(){ selectLetterCase(c.id); showView('letters'); setActiveNav('letters'); });
     var openRec = document.getElementById('openRecoveryBtn');
