@@ -1647,7 +1647,8 @@
   .dt-amt{font-size:15px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
   .dt-corner{position:absolute;top:4px;right:6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--text-muted);}
   .dt-flipic{line-height:12px;}
-  .dt-count{display:inline-flex;flex-direction:column;align-items:center;line-height:11px;font-weight:700;}
+  .dt-count{display:inline-flex;flex-direction:column;align-items:center;gap:1px;line-height:11px;font-weight:700;}
+  .dt-inv{display:inline-block;border:1px solid currentColor;padding:0 2px;font-size:7.5px;line-height:9px;font-weight:800;letter-spacing:.02em;}
   .dt-bar{display:flex;gap:2px;height:4px;margin-top:5px;}
   .dt-bar span{background:var(--dt);min-width:3px;}
   .dt-bar .dim{opacity:.3;}
@@ -1834,3 +1835,12 @@
     .edge-hot.r{display:none;}
   }
   .drw-x{font-size:20px;line-height:1;padding:2px 10px;}
+
+/* Case tile sits flush in the strip: touching the top rule, the bottom line and the divider on its right. */
+  .cp{align-items:stretch;}
+  .cp-sel{padding:0 !important;}
+  .cp-tile{height:auto;min-height:72px;align-self:stretch;}
+  .cp-tile .dt-front,.cp-tile .dt-back{border-left:0;border-right:0;border-bottom:0;}
+  .cp-cols .cp-col:first-child{border-left:1px solid var(--border-strong);}
+  .cp-pop{top:100%;}
+  @media (max-width:860px){ .cp-sel{border-bottom:1px solid var(--border);} .cp-cols .cp-col:first-child{border-left:0;} }

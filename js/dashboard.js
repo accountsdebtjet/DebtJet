@@ -83,7 +83,7 @@
   }
 
   var DASH_FLIP = '<span class="dt-flipic" aria-hidden="true">&#x21BB;</span>';
-  var DASH_DOCS = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="7" y="3" width="13" height="16"/><path d="M4 7v14h12"/></svg>';
+  var DASH_DOCS = '<span class="dt-inv" aria-hidden="true">INV</span>';
 
   // One small tile: the front (name and amount) is a button that flips it; the back has the detail and Open case.
   function dashCard(id, tone, front, back, caseId, label){
