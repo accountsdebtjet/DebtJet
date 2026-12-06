@@ -499,6 +499,8 @@
     el.innerHTML = list.map(function(f){ return '<div class="ai-flag '+escapeHtml(f.level)+' dj-dismissable" data-flag="'+flagKey(f)+'" data-flag-level="'+escapeHtml(f.level)+'"><span>'+escapeHtml(f.message)+'</span><button type="button" class="flag-x" aria-label="Close this notice" title="'+(f.level === 'stop' ? 'Hide until you next sign in' : 'Hide this notice')+'">×</button></div>'; }).join('');
   }
   document.addEventListener('click', function(e){
+    var t = e.target.closest && e.target.closest('.ai-flag.dj-dismissable > span:first-child');
+    if(t && !e.target.closest('a,button')){ var f = t.parentNode; if(!f.classList.contains('stop')) f.classList.toggle('open'); return; }
     var x = e.target.closest && e.target.closest('.flag-x'); if(!x) return;
     var box = x.closest('[data-flag]'), k = box.getAttribute('data-flag');
     try { (box.getAttribute('data-flag-level') === 'stop' ? sessionStorage : localStorage).setItem('dj.flag.' + k, '1'); } catch(err){}

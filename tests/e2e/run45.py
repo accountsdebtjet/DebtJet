@@ -42,6 +42,7 @@ async def main():
         btn = await pg.query_selector('#recStartBtn')
         check(btn is not None and not await btn.is_disabled(), 'A file can now be started for the rest')
         await pg.click('[data-rtab-btn="eligibility"]'); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelectorAll('#recRoot .rec-pass').forEach(d=>d.open=true)")
         elig2 = await pg.inner_text('#recRoot')
         check('Left out: past the time limit' in elig2 and 'INV-3112 ($715.62) fell due more than 6 years ago and is not in this claim.' in elig2, 'Eligibility records what was left out', elig2[:400])
         check('Time limit may have passed' not in elig2, 'No longer blocked')
