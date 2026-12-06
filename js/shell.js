@@ -315,6 +315,10 @@
     letters: { ins: 'letter', dock: true, when: function(){ return ldPane === 'letter' || ldPane === 'templates'; } },
     recovery: { ins: 'claim', when: function(){ return recTab === 'claim'; } } };
   var curView = 'dashboard', insTab = 'clauses', insTarget = null, insLastDj = null;
+  /* The right-hand drawer holds Insert and, where a template is being styled, Style. */
+  var drawerTab = 'insert', dockHome = null;
+  function drawerEff(){ var cfg = SHELL[curView] || {}; return cfg.dock && drawerTab === 'style' ? 'style' : 'insert'; }
+  function dockToHome(){ var dock = document.getElementById('styleDock'); if(dockHome && dock.parentNode !== dockHome.parent) dockHome.parent.insertBefore(dock, dockHome.next); dock.classList.remove('in-drawer'); dock.hidden = true; }
   var shellPins = (function(){ try { return JSON.parse(localStorage.getItem('dj.pins') || '{}') || {}; } catch(e){ return {}; } })();
   function pinOf(kind, view){ var k = kind + ':' + view; if(Object.prototype.hasOwnProperty.call(shellPins, k)) return !!shellPins[k]; return kind === 'ins' ? /^(letters|statements|recovery)$/.test(view) : /^(letters|statements)$/.test(view); }
   function setPin(kind, view, on){ shellPins[kind + ':' + view] = !!on; try { localStorage.setItem('dj.pins', JSON.stringify(shellPins)); } catch(e){} }
@@ -401,13 +405,26 @@
     var l = insTargetLabel();
     box.innerHTML = l ? 'Adds to: <b>' + escapeHtml(l) + '</b>' : (cfg.ins === 'statement' ? 'Adds to: <b>Message above the invoices</b>, or click another box first' : 'Click a box first. Otherwise wording is copied for you to paste.');
   }
+  function drawerHead(cfg, pinned, title){
+    var tabs = cfg.dock ? '<div class="drw-tabs" role="tablist" aria-label="Drawer">' + [['insert', 'Insert'], ['style', 'Style']].map(function(t){ var on = drawerEff() === t[0]; return '<button type="button" role="tab" data-drw="' + t[0] + '" class="' + (on ? 'on' : '') + '" aria-selected="' + on + '">' + t[1] + '</button>'; }).join('') + '</div>' : '<h2>' + title + '</h2>';
+    return '<div class="ins-head">' + tabs + '<button type="button" class="ins-pin" data-ins="pin" aria-pressed="'+pinned+'" title="'+(pinned ? 'Unpin: open from the right edge instead' : 'Keep this drawer open')+'">'+PIN_SVG+(pinned ? 'Pinned' : 'Pin')+'</button></div>';
+  }
   function renderInsPanel(){
     var cfg = SHELL[curView]; if(!cfg || !cfg.ins) return;
+    var p0 = document.getElementById('insPanel'), dock = document.getElementById('styleDock');
+    if(!dockHome) dockHome = { parent: dock.parentNode, next: dock.nextSibling };
+    if(p0.contains(dock)) dockToHome();
+    p0.setAttribute('aria-label', drawerEff() === 'style' ? 'Style' : 'Insert');
+    if(drawerEff() === 'style'){
+      p0.innerHTML = drawerHead(cfg, pinOf('ins', curView), 'Style') + '<div class="drw-style"></div>';
+      p0.querySelector('.drw-style').appendChild(dock); dock.classList.add('in-drawer'); dock.hidden = false;
+      renderStyleDock(); return;
+    }
     var K = INS_KINDS[cfg.ins], p = document.getElementById('insPanel'), pinned = pinOf('ins', curView);
     var avail = { clauses: true, fields: !!K.fields, evidence: !!K.evidence };
     if(!avail[insTab]) insTab = 'clauses';
     var tabs = [['clauses', 'Clauses & AI'], ['fields', 'Fields'], ['evidence', 'Evidence']];
-    p.innerHTML = '<div class="ins-head"><h2>Insert</h2><button type="button" class="ins-pin" data-ins="pin" aria-pressed="'+pinned+'" title="'+(pinned ? 'Unpin: open from the right edge instead' : 'Keep this panel open in ' + escapeHtml(TITLES[curView][0]))+'">'+PIN_SVG+(pinned ? 'Pinned' : 'Pin')+'</button></div>'
+    p.innerHTML = drawerHead(cfg, pinned, 'Insert')
       + '<div class="ins-tabs" role="tablist">' + tabs.map(function(t){ return '<button type="button" role="tab" data-instab="'+t[0]+'" class="'+(insTab === t[0] ? 'on' : '')+'" aria-selected="'+(insTab === t[0])+'"'+(avail[t[0]] ? '' : ' disabled title="Used in '+escapeHtml((K.off || {})[t[0]] || 'another section')+'"')+'>'+t[1]+'</button>'; }).join('') + '</div>'
       + '<div class="ins-target"></div><div id="insBody"></div>'
       + (Object.keys(K.off || {}).length ? '<div class="ins-off">'+Object.keys(K.off).map(function(k){ return escapeHtml(k === 'fields' ? 'Fields' : 'Evidence') + ' are used in ' + escapeHtml(K.off[k]); }).join('. ')+'.</div>' : '');
@@ -477,7 +494,7 @@
   function placeInsPanel(){
     var panel = document.getElementById('insPanel'), dock = document.getElementById('styleDock'), tb = document.querySelector('.main > .topbar');
     var top = tb ? Math.max(0, Math.round(tb.getBoundingClientRect().bottom)) : 0;
-    var dockShown = !dock.hidden, bottom = dockShown ? Math.max(0, Math.round(window.innerHeight - dock.getBoundingClientRect().top)) : 0;
+    var dockShown = !dock.hidden && !dock.classList.contains('in-drawer'), bottom = dockShown ? Math.max(0, Math.round(window.innerHeight - dock.getBoundingClientRect().top)) : 0;
     document.documentElement.style.setProperty('--ins-top', top + 'px');
     document.documentElement.style.setProperty('--ins-bottom', Math.min(bottom, dockShown ? dock.offsetHeight : 0) + 'px');
     document.querySelector('.app').classList.toggle('ins-open', !panel.hidden && !panel.classList.contains('peek'));
@@ -487,15 +504,19 @@
   function shellRefresh(){
     var cfg = SHELL[curView] || {}, panel = document.getElementById('insPanel'), dock = document.getElementById('styleDock');
     if(cfg.when && !cfg.when()) cfg = {};
-    var insOn = !!cfg.ins && pinOf('ins', curView), dockOn = !!cfg.dock && pinOf('dock', curView);
-    panel.classList.remove('peek'); dock.classList.remove('peek');
-    panel.hidden = !insOn; dock.hidden = !dockOn;
+    var insOn = !!cfg.ins && pinOf('ins', curView);
+    panel.classList.remove('peek');
+    if(!dockHome) dockHome = { parent: dock.parentNode, next: dock.nextSibling };
+    if(!insOn || drawerEff() !== 'style') dockToHome();
+    panel.hidden = !insOn;
     var ti = document.getElementById('tbIns'), ts = document.getElementById('tbStyle');
-    ti.hidden = !cfg.ins; ts.hidden = !cfg.dock; ti.setAttribute('aria-pressed', String(insOn)); ts.setAttribute('aria-pressed', String(dockOn));
-    document.getElementById('edgeR').hidden = !cfg.ins || insOn; document.getElementById('edgeB').hidden = !cfg.dock || dockOn;
-    if(insOn) renderInsPanel(); if(dockOn) renderStyleDock();
+    ti.hidden = !cfg.ins; ts.hidden = !cfg.dock;
+    ti.setAttribute('aria-pressed', String(insOn && drawerEff() === 'insert')); ts.setAttribute('aria-pressed', String(insOn && drawerEff() === 'style'));
+    document.getElementById('edgeR').hidden = !cfg.ins || insOn; document.getElementById('edgeB').hidden = true;
+    if(insOn) renderInsPanel();
     placeInsPanel();
   }
+  function shellRefreshButtons(){ var panel = document.getElementById('insPanel'), on = !panel.hidden; document.getElementById('tbIns').setAttribute('aria-pressed', String(on && drawerEff() === 'insert')); document.getElementById('tbStyle').setAttribute('aria-pressed', String(on && drawerEff() === 'style')); }
   function shellPeek(kind, show){
     var el = document.getElementById(kind === 'ins' ? 'insPanel' : 'styleDock');
     if(show){ if(!el.hidden) return; el.hidden = false; el.classList.add('peek'); if(kind === 'ins') renderInsPanel(); else renderStyleDock(); }
@@ -510,12 +531,14 @@
       h.addEventListener('mouseleave', function(){ clearTimeout(peekTimer); });
     });
     [[panel, 'ins'], [dock, 'dock']].forEach(function(p){ p[0].addEventListener('mouseleave', function(){ if(p[0].classList.contains('peek')) setTimeout(function(){ if(!p[0].matches(':hover')) shellPeek(p[1], false); }, 450); }); });
-    document.getElementById('tbIns').addEventListener('click', function(){ setPin('ins', curView, !pinOf('ins', curView)); shellRefresh(); });
-    document.getElementById('tbStyle').addEventListener('click', function(){ setPin('dock', curView, !pinOf('dock', curView)); shellRefresh(); });
+    var drawerBtn = function(tab){ var open = pinOf('ins', curView) && !panel.hidden; if(open && drawerEff() === tab){ setPin('ins', curView, false); } else { drawerTab = tab; setPin('ins', curView, true); } shellRefresh(); };
+    document.getElementById('tbIns').addEventListener('click', function(){ drawerBtn('insert'); });
+    document.getElementById('tbStyle').addEventListener('click', function(){ drawerBtn('style'); });
     panel.addEventListener('mousedown', function(e){ if(e.target.closest('[data-insfield]')) e.preventDefault(); });
     panel.addEventListener('click', function(e){
       var t = e.target.closest('button'); if(!t) return;
       if(t.getAttribute('data-ins') === 'pin'){ setPin('ins', curView, !pinOf('ins', curView)); shellRefresh(); return; }
+      if(t.hasAttribute('data-drw')){ drawerTab = t.getAttribute('data-drw'); renderInsPanel(); shellRefreshButtons(); var nb = panel.querySelector('[data-drw="' + drawerTab + '"]'); if(nb) nb.focus(); return; }
       if(t.hasAttribute('data-instab')){ insTab = t.getAttribute('data-instab'); renderInsPanel(); return; }
       if(t.hasAttribute('data-insfield')){ var ed = djActive || (insLastDj && document.body.contains(insLastDj) ? insLastDj : null); if(!ed){ toast('Click into a paragraph on the letter first.'); return; } djInsertField(ed, t.getAttribute('data-insfield')); return; }
       if(t.getAttribute('data-ins') === 'go-evidence'){ setRecTab('evidence'); return; }

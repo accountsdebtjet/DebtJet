@@ -45,7 +45,7 @@ E = {
   ('No page errors', r"^\[\]$"),
  ],
  'run31': [
-  ('Insert panel and Style dock open on letters', r"^ins hidden False dock hidden False"),
+  ('Letters opens the drawer on Insert (Style is a tab in the same drawer)', r"^ins hidden False dock hidden True"),
   ('Paper font size applied', r"^paper font size 13px"),
   ('Chip inserts into the letter', r"^chip inserted 4"),
   ('Interest & Fees hides the panel toggle', r"^interest ins hidden True toggle shown False"),
@@ -56,7 +56,7 @@ E = {
  'run32': [
   ('Accounts tab hides Insert panel and Style dock', r"^stmt contacts tab: panel False dock False btn False"),
   ('Contact row explains itself on hover', r"^contact row title: Blue Wren Cafe · 1 invoice"),
-  ('Statement tab shows Insert panel and Style dock', r"^stmt statement tab: panel True dock True"),
+  ('Statement tab shows the drawer (Style is a tab in it)', r"^stmt statement tab: panel True dock False"),
   ('Integrations offers Connect with Xero', r"^xero btn Connect with Xero"),
   ('No page errors', r"^\[\]$"),
  ],
