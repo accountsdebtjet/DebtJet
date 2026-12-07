@@ -47,6 +47,7 @@ async def main():
         tb = await pg.locator(T).bounding_box(); fb = await pg.locator(T + ' .dt-front .dt-corner').bounding_box(); ab = await pg.locator('#ldPicker .cp-btn').bounding_box()
         check(fb['y'] < tb['y'] + 12 and fb['x'] + fb['width'] > tb['x'] + tb['width'] - 14, 'Flip icon is top right', [tb, fb])
         check(ab['y'] + ab['height'] > tb['y'] + tb['height'] - 6 and ab['x'] + ab['width'] > tb['x'] + tb['width'] - 6, 'List arrow is bottom right', [tb, ab])
+        check(await pg.evaluate("getComputedStyle(document.getElementById('ldPicker')).borderTopWidth") == '0px' and await pg.evaluate("getComputedStyle(document.querySelector('#ldPicker .cp-cols')).borderTopWidth") == '3px', 'No blue rule over the tile; the figures keep theirs')
         await pg.click(T + ' .dt-front'); await pg.wait_for_timeout(600)
         check(await pg.evaluate("document.querySelector('#ldPicker .cp-tile').classList.contains('flipped')"), 'Clicking the tile flips it')
         check(await pg.locator(T + ' .dt-back .dt-go').count() == 5, 'The back has the sidebar-symbol links')
