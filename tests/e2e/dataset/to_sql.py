@@ -29,7 +29,11 @@ FILL = {  # columns set the same way for every row
  'created_by': "'%s'" % USER, 'decided_by': "'%s'" % USER, 'rules_confirmed_by': "'%s'" % USER, 'reviewed_by': "'%s'" % USER, 'sent_by': "'%s'" % USER}
 def pack(name):
     rows = T[name]
-    cols = [c for c in rows[0].keys() if c not in DROP['*'] and c not in DROP.get(name, [])]
+    keys = []
+    for r in rows:
+        for k in r:
+            if k not in keys: keys.append(k)
+    cols = [c for c in keys if c not in DROP['*'] and c not in DROP.get(name, [])]
     if name == 'org_members': cols = ['user_id', 'role']
     if name in ('payments', 'case_events', 'case_notes', 'debtor_contacts', 'correspondence_log'): cols = [c for c in cols if c != 'id']
     if name == 'payments': cols = ['invoice_id', 'amount', 'paid_at', 'reference']
@@ -74,11 +78,27 @@ def stmt(name):
     if name == 'payments': extra['source'] = 'xero'
     if name == 'letters': extra.update({'status': 'sent'})
     if name == 'debtors': extra['country'] = 'Australia'; extra['notes'] = 'TEST DATA – made up.'
-    j = json.dumps(data, separators=(',', ':'), ensure_ascii=False)
+    out = []
+    chunk = []
+    def flush():
+        if chunk: out.append(one(chunk))
+    def one(rows):
+        j = json.dumps(rows, separators=(',', ':'), ensure_ascii=False)
+        return "select '%s' t, pg_temp.dj_load('%s', %s, $J$%s$J$::jsonb, $J$%s$J$::jsonb) n;\n" % (
+            name, name, "array[%s]" % ','.join("'%s'" % c for c in cols), j, json.dumps(extra))
+    size = 0
+    for r in data:
+        l = len(json.dumps(r, ensure_ascii=False))
+        if size + l > 18000 and chunk: flush(); chunk = []; size = 0
+        chunk.append(r); size += l
+    flush()
+    return out
+    j = None
     return "select '%s' t, pg_temp.dj_load('%s', %s, $J$%s$J$::jsonb, $J$%s$J$::jsonb) n;\n" % (
         name, name, "array[%s]" % ','.join("'%s'" % c for c in cols), j, json.dumps(extra))
-parts = [setup]
-for name in ORDER: parts.append(stmt(name))
+stmts = []
+for name in ORDER: stmts += stmt(name)
+parts = []
 # Derived columns and rebuilt rows
 parts.append(r"""
 update public.invoices set external_id = 'test-xero-' || substr(invoice_number, 5), created_at = issued_date::timestamptz,
@@ -121,6 +141,12 @@ from public.statements st join public.cases c on c.debtor_id = st.debtor_ids[1] 
 select (select count(*) from public.invoices where org_id = '%(org)s') invoices, (select count(*) from public.statements where org_id = '%(org)s') statements,
        (select count(*) from public.letters where org_id = '%(org)s') letters;
 """ % {'stm': json.dumps(STM, separators=(',', ':')), 'org': ORG, 'user': USER})
-sql = 'begin;\n' + ''.join(parts) + 'commit;\n'
-open(os.path.join(out, 'load.sql'), 'w').write(sql)
-print('org', ORG, 'bytes', len(sql))
+batches, cur = [], ''
+for st in stmts:
+    if len(cur) + len(st) > 24000 and cur: batches.append(cur); cur = ''
+    cur += st
+batches.append(cur); batches.append(''.join(parts))
+for n, b in enumerate(batches, 1):
+    open(os.path.join(out, '%02d.sql' % n), 'w').write(setup.strip() + '\n' + b)
+open(os.path.join(out, 'all.sql'), 'w').write('begin;\n' + setup + ''.join(stmts) + ''.join(parts) + 'commit;\n')
+print('org', ORG, 'batches', [len(open(os.path.join(out, '%02d.sql' % (n + 1))).read()) for n in range(len(batches))])

@@ -169,6 +169,7 @@ inv_no = [2001]
 JOBS = ['Hot water system replacement', 'Blocked drain – CCTV and jet', 'Quarterly backflow testing', 'Gas fitting – commercial kitchen', 'Bathroom rough-in',
         'Emergency call-out – burst pipe', 'Grease trap service', 'Roof plumbing repairs', 'Tap and toilet maintenance', 'Gas compliance certificate', 'Stormwater pit repair']
 def add_note(did, cid, when, cat, summary, channel='phone', direction='in', inv=None, **kw):
+    when = min(when, TODAY - dt.timedelta(days=1))
     n = {'id': uid('note', did, when, cat, summary[:20]), 'org_id': ORG, 'debtor_id': did, 'case_id': cid, 'invoice_id': inv, 'category': cat, 'summary': summary, 'source': 'manual',
          'channel': channel, 'direction': direction, 'occurred_at': ts(when, random.randint(8, 16), random.choice([0, 15, 30, 45])), 'created_by': USER}
     n.update(kw); T['case_notes'].append(n); return n
