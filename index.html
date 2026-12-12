@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap">
 <link rel="icon" type="image/svg+xml" href="assets/brand/debtjet-mark.svg" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="css/app.css?v=202612121019" />
+<link rel="stylesheet" href="css/app.css?v=202612121122" />
 
 <!-- AUTH -->
 <div class="auth-shell" id="authScreen">
@@ -332,9 +332,9 @@
     <section class="view" data-view="interest" hidden>
       <div class="kpi-row chg-kpis" id="chgKpis" hidden></div>
       <div class="seg" role="tablist">
-        <button type="button" class="seg-btn" data-chgtab="terms">Terms</button>
-        <button type="button" class="seg-btn" data-chgtab="rules">What you charge</button>
         <button type="button" class="seg-btn" data-chgtab="customers">Customers</button>
+        <button type="button" class="seg-btn" data-chgtab="terms">Terms</button>
+        <button type="button" class="seg-btn" data-chgtab="rules">Apply</button>
         <button type="button" class="seg-btn active" data-chgtab="invoices">Overdue invoices</button>
       </div>
       <div class="stmt-warn" id="chgBanner"></div>
@@ -349,7 +349,13 @@
             <button type="button" class="tstrip-add" id="termsAddBtn">+ Add terms</button>
           </div>
         </div>
-        <div class="tstrip-cols" id="termsStripCols"></div>
+        <div class="tinfo" id="termsInfo">
+          <div class="tinfo-inner">
+            <div class="tinfo-face tinfo-front"><div class="tstrip-cols" id="termsStripCols"></div></div>
+            <div class="tinfo-face tinfo-back" id="termsInfoBack" aria-hidden="true"></div>
+          </div>
+          <button type="button" class="tinfo-flip" id="termsInfoFlip" aria-pressed="false" aria-label="Show the details" title="Show the details"></button>
+        </div>
       </div>
 
       <div class="card" data-chgpane="invoices">
@@ -402,6 +408,8 @@
           <div class="fine">Files are kept privately for your organisation. DebtJet AI reads a document when you add it or ask for a review. Nothing is charged under a document until you confirm what it allows and record which customers accepted it.</div>
         </div>
       </div>
+
+      <div class="card tnone" data-chgpane="terms rules" hidden id="termsNone"><div class="card-body"><div class="empty-note" id="termsNoneText"></div></div></div>
 
       <div class="card" data-chgpane="terms" hidden id="termsReviewCard">
         <div class="card-head"><h3>Key points</h3><span class="hint-r" id="termsReviewMeta"></span><span class="tdoc-acts" id="termsDocActs"></span></div>
@@ -461,7 +469,7 @@
       </div>
 
       <div class="card" data-chgpane="customers" hidden id="termsWhoCard">
-        <div class="card-head"><h3>Who accepted these terms</h3><span class="hint-r">No evidence, no interest or fees</span></div>
+        <div class="card-head"><h3>Customers and their terms</h3><span class="hint-r">No evidence, no interest or fees</span></div>
         <div class="card-body" id="termsWho"></div>
       </div>
 
@@ -619,23 +627,23 @@
 
 
 <!-- App code: plain scripts, loaded in this order. See js/README.md. -->
-<script src="js/core.js?v=202612121019"></script>
-<script src="js/activity.js?v=202612121019"></script>
-<script src="js/cases.js?v=202612121019"></script>
-<script src="js/dashboard.js?v=202612121019"></script>
-<script src="js/case-log.js?v=202612121019"></script>
-<script src="js/shell.js?v=202612121019"></script>
-<script src="js/letters.js?v=202612121019"></script>
-<script src="js/portal-integrations.js?v=202612121019"></script>
-<script src="js/statements.js?v=202612121019"></script>
-<script src="js/charges.js?v=202612121019"></script>
-<script src="js/statement-templates.js?v=202612121019"></script>
-<script src="js/interest-fees.js?v=202612121019"></script>
-<script src="js/accounts.js?v=202612121019"></script>
-<script src="js/history.js?v=202612121019"></script>
-<script src="js/settings.js?v=202612121019"></script>
-<script src="js/case-picker.js?v=202612121019"></script>
-<script src="js/letters-tabs.js?v=202612121019"></script>
-<script src="js/rec-procedures.js?v=202612121019"></script>
-<script src="js/recovery.js?v=202612121019"></script>
-<script src="js/main.js?v=202612121019"></script>
+<script src="js/core.js?v=202612121122"></script>
+<script src="js/activity.js?v=202612121122"></script>
+<script src="js/cases.js?v=202612121122"></script>
+<script src="js/dashboard.js?v=202612121122"></script>
+<script src="js/case-log.js?v=202612121122"></script>
+<script src="js/shell.js?v=202612121122"></script>
+<script src="js/letters.js?v=202612121122"></script>
+<script src="js/portal-integrations.js?v=202612121122"></script>
+<script src="js/statements.js?v=202612121122"></script>
+<script src="js/charges.js?v=202612121122"></script>
+<script src="js/statement-templates.js?v=202612121122"></script>
+<script src="js/interest-fees.js?v=202612121122"></script>
+<script src="js/accounts.js?v=202612121122"></script>
+<script src="js/history.js?v=202612121122"></script>
+<script src="js/settings.js?v=202612121122"></script>
+<script src="js/case-picker.js?v=202612121122"></script>
+<script src="js/letters-tabs.js?v=202612121122"></script>
+<script src="js/rec-procedures.js?v=202612121122"></script>
+<script src="js/recovery.js?v=202612121122"></script>
+<script src="js/main.js?v=202612121122"></script>

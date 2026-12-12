@@ -55,8 +55,8 @@ async def main():
         check(calls == 1, 'DebtJet AI check runs after saving', calls)
         cell = await pg.inner_text('#termsWho table')
         check('Email from' in cell and 'DebtJet AI: signed copy checked' in cell, 'Evidence shows the email details and the AI result', cell[:400])
-        await pg.click('#termsWho .ev-ai summary'); await pg.wait_for_timeout(200)
-        t = await pg.inner_text('#termsWho .ev-ai')
+        await pg.locator('#termsWho tr:has-text("Bluestone") .ev-ai summary').last.click(); await pg.wait_for_timeout(200)
+        t = await pg.locator('#termsWho tr:has-text("Bluestone") .ev-ai').last.inner_text()
         check('Signed for the customer by Jordan Pike (Director).' in t and 'Signed on 1 May 2026' in t, 'AI check lists who signed and when', t)
         await pg.locator('#termsWho table').screenshot(path=os.path.join(OUT,'run55_evidence.png'))
         # Not an email file

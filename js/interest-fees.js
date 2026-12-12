@@ -40,7 +40,7 @@
     }
     if(!document.getElementById('calcAsAt').value) document.getElementById('calcAsAt').value = new Date().toISOString().slice(0, 10);
     renderCalculator();
-    if(!chgTab) showChargeTab(chargesOn() ? 'invoices' : 'terms');
+    if(!chgTab) showChargeTab('customers');
     renderTermsTab();
     renderChargesPortal();
   }
@@ -668,10 +668,9 @@
     termsDocs = (r[0].data || []).slice(); termsAccepts = (r[1].data || []).slice();
     await loadTermsEvidence();
     await loadContactGroups();
-    if(!termsDocs.some(function(d){ return d.id === termsSelId; })){
-      var cur = termsDocs.filter(function(d){ return !d.archived && termsUsable(d); })[0] || termsDocs.filter(function(d){ return !d.archived; })[0] || termsDocs[0];
-      termsSelId = cur ? cur.id : null;
-    }
+    // Nothing is chosen until you pick a customer (Customers tab) or a set of terms (the tile's arrow).
+    if(!termsDocs.some(function(d){ return d.id === termsSelId; })) termsSelId = null;
+    if(chgCustId){ var ca = acceptanceFor(chgCustId, true); termsSelId = ca ? ca.document_id : termsSelId; }
   }
   function termsSel(){ return termsDocById(termsSelId); }
   function termsConfirmed(d){ return !!(d && d.limits && d.rules_confirmed_at); }
@@ -750,19 +749,7 @@
     document.getElementById('termsAddBtn').hidden = !admin;
     // The strip: the terms as a flip tile (like the case tile in Letters of Demand)
     termsTileRender(d, admin);
-    var cols = document.getElementById('termsStripCols');
-    if(!d) cols.innerHTML = admin ? '<div class="cp-col"><span class="cp-v"><button type="button" class="btn primary sm" data-tstrip-add>+ Add your terms</button></span></div>' : '';
-    else {
-      var L = d.limits || null, I = L && L.interest || {}, fees = L && L.fees || [];
-      var recs = termsAccepts.filter(function(a){ return a.document_id === d.id && (a.debtor_id || a.group_id); });
-      var noEv = recs.filter(function(a){ return !a.evidence_grade || a.evidence_grade === 'declared'; }).length;
-      cols.innerHTML = [
-        ['Status', termsChip(d)],
-        ['Interest', L ? (I.allowed && I.max_rate_pa ? '<b>Up to ' + r2(I.max_rate_pa * 100) + '%</b> a year' : '<span class="cp-none">None</span>') : '<span class="cp-none">Not confirmed</span>'],
-        ['Fees', L ? (fees.length ? '<b>' + fees.length + '</b> fee' + (fees.length === 1 ? '' : 's') : '<span class="cp-none">None</span>') : '<span class="cp-none">Not confirmed</span>'],
-        ['Accepted by', '<b>' + escapeHtml(termsWhoText(d)) + '</b>' + (noEv ? '<span class="cp-sub cp-warn">' + noEv + ' without evidence</span>' : '')]
-      ].map(function(x){ return '<div class="cp-col"><span class="cp-k">' + x[0] + '</span><span class="cp-v">' + x[1] + '</span></div>'; }).join('');
-    }
+    termsInfoRender(d);
     // Buttons for the selected document (on the Key points heading)
     document.getElementById('termsDocActs').innerHTML = '';
     // Add terms: shown when adding, editing, or when there are none yet
@@ -773,6 +760,11 @@
     document.getElementById('termsDropTitle').textContent = termsDocs.length ? 'Upload another set of terms' : 'Upload your terms';
     document.getElementById('termsAdd').hidden = editing;
     document.getElementById('termsReviewCard').hidden = chgTab !== 'terms' || !d;
+    var none = document.getElementById('termsNone'), cust = chgCustId && stmtDebtors.filter(function(x){ return x.id === chgCustId; })[0];
+    none.hidden = !(chgTab === 'terms' || chgTab === 'rules') || !!d || (chgTab === 'terms' && !termsDocs.length);
+    document.getElementById('termsNoneText').innerHTML = cust ? escapeHtml(cust.name) + ' has no accepted terms on file, so no interest or fees are added for them. Record their acceptance on the Customers tab.'
+      : 'Choose a customer on the <button type="button" class="linkbtn" data-goto-cust>Customers</button> tab to see their terms, or pick a set of terms with the arrow on the tile above.';
+    if(chgTab === 'rules' && !d) document.getElementById('chgRules').hidden = true;
     document.getElementById('termsLimitsCard').hidden = chgTab !== 'terms' || !d;
     renderTermsReview(); renderLimits(); renderRulesHints(); renderWho();
   }
@@ -788,7 +780,8 @@
   };
   function termsTileRender(d, admin){
     var card = document.getElementById('termsTile'), inner = card.querySelector('.dt-inner');
-    if(!d){ termsFlipped = false; card.className = 'cp-tile dt-card tt-tile tt-none'; inner.innerHTML = '<div class="dt-face dt-front cp-empty-tile">' + (termsDocs.length ? 'Choose terms' : 'No terms yet') + '</div>'; return; }
+    if(!d){ termsFlipped = false; card.className = 'cp-tile dt-card tt-tile tt-none'; var cu = chgCustId && stmtDebtors.filter(function(x){ return x.id === chgCustId; })[0];
+      inner.innerHTML = '<div class="dt-face dt-front cp-empty-tile">' + (!termsDocs.length ? 'No terms yet' : cu ? 'No terms on file' : 'Choose a customer') + '</div>'; return; }
     var tone = !TERMS_CHARGE_KINDS[d.kind] && d.reviewed_at ? 'no' : termsConfirmed(d) ? 'ok' : 'todo', f = termsFlipped, busy = !!termsBusy[d.id];
     card.className = 'cp-tile dt-card tt-tile tt-' + tone + (f ? ' flipped' : '');
     var acts = [['open', d.source === 'upload' ? 'Open the document' : 'Edit the terms', d.source === 'upload' ? TT_ICONS.open : TT_ICONS.edit],
@@ -810,6 +803,45 @@
     if(go){ if(go.getAttribute('data-tact') === 'add'){ termsStartAdd(); return; } termsDocClick(e); return; }
     if(e.target.closest('[data-tt-flip]')){ termsFlipped = !termsFlipped; termsTileRender(termsSel(), canEditPayments()); var fc = document.querySelector('#termsTile ' + (termsFlipped ? '.dt-back-main' : '.dt-front')); if(fc) fc.focus(); }
   });
+  /* The figures beside the tile flip too: front = Customer, Status, Interest, Fees; back = the details. */
+  var infoFlipped = false, chgCustId = null;
+  function termsInfoRender(d){
+    var cols = document.getElementById('termsStripCols'), back = document.getElementById('termsInfoBack'), box = document.getElementById('termsInfo'), fl = document.getElementById('termsInfoFlip');
+    var cust = chgCustId && stmtDebtors.filter(function(x){ return x.id === chgCustId; })[0], acc = cust ? acceptanceFor(cust.id, true) : null;
+    var custCol = ['Customer', cust ? '<b>' + escapeHtml(cust.name) + '</b>' : '<span class="cp-none">None chosen</span>'];
+    if(!d){
+      infoFlipped = false;
+      cols.innerHTML = [custCol, ['Status', '<span class="cp-none">—</span>'], ['Interest', '<span class="cp-none">—</span>'], ['Fees', '<span class="cp-none">—</span>']]
+        .map(function(x){ return '<div class="cp-col"><span class="cp-k">' + x[0] + '</span><span class="cp-v">' + x[1] + '</span></div>'; }).join('');
+      back.innerHTML = ''; fl.hidden = true; box.classList.remove('flipped'); return;
+    }
+    var L = d.limits || null, I = L && L.interest || {}, fees = L && L.fees || [];
+    cols.innerHTML = [custCol,
+      ['Status', termsChip(d)],
+      ['Interest', L ? (I.allowed && I.max_rate_pa ? '<b>Up to ' + r2(I.max_rate_pa * 100) + '%</b> a year' : '<span class="cp-none">None</span>') : '<span class="cp-none">Not confirmed</span>'],
+      ['Fees', L ? (fees.length ? '<b>' + fees.length + '</b> fee' + (fees.length === 1 ? '' : 's') : '<span class="cp-none">None</span>') : '<span class="cp-none">Not confirmed</span>']
+    ].map(function(x){ return '<div class="cp-col"><span class="cp-k">' + x[0] + '</span><span class="cp-v">' + x[1] + '</span></div>'; }).join('');
+    var recs = termsAccepts.filter(function(a){ return a.document_id === d.id && (a.debtor_id || a.group_id); });
+    var noEv = recs.filter(function(a){ return !a.evidence_grade || a.evidence_grade === 'declared'; }).length;
+    var lines = [];
+    if(cust) lines.push(['Accepted', acc && acc.document_id === d.id ? escapeHtml(fmt(acc.accepted_on)) + ' · ' + escapeHtml(ACCEPT_HOW[acc.accepted_how] || '') + ' · ' + (acc.evidence_grade === 'verified' ? 'verified' : acc.evidence_grade === 'evidence' ? 'evidence attached' : 'no evidence') : 'Not by this customer']);
+    lines.push(['Interest', L ? (I.allowed && I.max_rate_pa ? 'Up to ' + r2(I.max_rate_pa * 100) + '% a year, ' + (I.method === 'compound_monthly' ? 'compounding monthly' : 'simple') + ', ' + startText(I.start, I.grace_days) : 'None') : 'Not confirmed']);
+    if(L) fees.forEach(function(f){ lines.push([escapeHtml(f.name), escapeHtml(limFeeText(f))]); });
+    lines.push(['Accepted by', escapeHtml(termsWhoText(d)) + (noEv ? ', ' + noEv + ' without evidence' : '')]);
+    back.innerHTML = '<dl class="tinfo-dl">' + lines.map(function(x){ var t = String(x[1]).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'); return '<div title="' + escapeHtml(t) + '"><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>';
+    fl.hidden = false; fl.innerHTML = DASH_FLIP;
+    box.classList.toggle('flipped', infoFlipped);
+    fl.setAttribute('aria-pressed', String(infoFlipped)); fl.setAttribute('aria-label', infoFlipped ? 'Show the summary' : 'Show the details'); fl.title = fl.getAttribute('aria-label');
+    back.setAttribute('aria-hidden', String(!infoFlipped)); document.querySelector('#termsInfo .tinfo-front').setAttribute('aria-hidden', String(infoFlipped));
+  }
+  document.getElementById('termsInfoFlip').addEventListener('click', function(){ infoFlipped = !infoFlipped; termsInfoRender(termsSel()); });
+  function chgPickCustomer(id){
+    chgCustId = id || null; termsFlipped = false; infoFlipped = false; limitsDraft = null; acceptDraft = null;
+    var a = id ? acceptanceFor(id, true) : null;
+    termsSelId = a ? a.document_id : null;
+    loadRulesForm(termsSel()); renderTermsTab(); renderChargesPortal();
+  }
+  document.getElementById('termsNone').addEventListener('click', function(e){ if(e.target.closest('[data-goto-cust]')) showChargeTab('customers'); });
   function termsPick(open){
     var pop = document.getElementById('termsPickPop'), btn = document.getElementById('termsPickBtn');
     pop.hidden = !open; btn.setAttribute('aria-expanded', String(!!open));
@@ -942,7 +974,7 @@
   function renderRulesHints(){
     var d = termsSel(), lock = document.getElementById('chgRulesLocked'), body = document.getElementById('chgRulesBody');
     document.getElementById('chgRulesTitle').textContent = d ? 'What you charge under “' + d.title + '”' : 'What you charge';
-    var msg = !d ? 'Add your terms above first.' : !TERMS_CHARGE_KINDS[d.kind] ? 'This document can’t be used for charges. Change its type above if it is terms of trade, terms of service, a credit application or a signed quote or contract.'
+    var msg = !d ? (termsDocs.length ? 'Choose a customer or a set of terms first.' : 'Add your terms first.') : !TERMS_CHARGE_KINDS[d.kind] ? 'This document can’t be used for charges. Change its type above if it is terms of trade, terms of service, a credit application or a signed quote or contract.'
       : !termsConfirmed(d) ? 'Confirm what these terms allow (above) before setting what you charge.' : '';
     lock.hidden = !msg; lock.textContent = msg; body.hidden = !!msg;
     var src = document.getElementById('chgRulesSource');
@@ -992,7 +1024,8 @@
   // ---- Actions ----
   function selectTerms(id){
     if(termsSelId === id) return;
-    termsSelId = id; termsFlipped = false; limitsDraft = null; acceptDraft = null;
+    termsSelId = id; termsFlipped = false; infoFlipped = false; limitsDraft = null; acceptDraft = null;
+    if(chgCustId){ var ca = acceptanceFor(chgCustId, true); if(!ca || ca.document_id !== id) chgCustId = null; }
     loadRulesForm(termsSel()); renderTermsTab(); renderCalculator(); renderChargesPortal();
   }
   async function reviewTerms(id, focus){
@@ -1008,7 +1041,8 @@
     termsAdding = false;
     var ins = await sb.from('org_terms_documents').insert(row).select('*').single();
     if(ins.error){ toast('Could not save: ' + ins.error.message); return; }
-    termsDocs.unshift(ins.data); termsSelId = ins.data.id; limitsDraft = null; acceptDraft = null;
+    termsDocs.unshift(ins.data); termsSelId = ins.data.id; chgCustId = null; limitsDraft = null; acceptDraft = null;
+    if(chgTab !== 'terms') showChargeTab('terms');
     reviewTerms(ins.data.id);
   }
   async function uploadTermsFile(file){
@@ -1203,44 +1237,67 @@
   }
   /* Customers tab (12 Dec 2026): one list of who accepted these terms and which overdue customers have nothing on file,
      with filter chips. Evidence decides whether interest and fees can be added. */
-  var whoFilter = 'all';
+  var whoFilter = 'all', whoQ = '';
+  function termsDefaultDoc(){ return termsDocs.filter(function(x){ return !x.archived && termsUsable(x); })[0] || termsDocs.filter(function(x){ return !x.archived; })[0] || null; }
   function renderWho(){
-    var d = termsSel(), out = document.getElementById('termsWho'), admin = canEditPayments();
-    if(!d){ out.innerHTML = '<div class="empty-note">Add your terms first.</div>'; return; }
-    var recs = termsAccepts.filter(function(a){ return a.document_id === d.id; })
-      .sort(function(a, b){ return accWho(a).localeCompare(accWho(b)); });
-    var rows = recs.map(function(a){ var all = !a.debtor_id && !a.group_id; return { kind: all ? 'all' : (a.evidence_grade || 'declared'), a: a }; });
-    var miss = overdueWithoutEvidence().filter(function(m){ return !m.declared; });
-    miss.forEach(function(m){ rows.push({ kind: 'none', m: m }); });
+    var out = document.getElementById('termsWho'), admin = canEditPayments(), today = localTodayISO();
+    // Every customer with something open, or with an acceptance record
+    var owing = {}, over = {};
+    stmtInvoices.forEach(function(i){
+      if(i.fullyPaid) return; var id = invDebtorId(i); if(!id) return;
+      var bal = Math.max(0, i.amount - (i.paid || 0)); if(bal <= 0) return;
+      owing[id] = (owing[id] || 0) + bal; if(i.due_date && i.due_date < today) over[id] = (over[id] || 0) + bal;
+    });
+    var rows = stmtDebtors.filter(function(x){ return owing[x.id] || acceptanceFor(x.id, true); }).map(function(x){
+      var a = acceptanceFor(x.id, true);
+      return { c: x, a: a, doc: a ? termsDocById(a.document_id) : null, kind: a ? (a.evidence_grade || 'declared') : 'none', owing: r2(owing[x.id] || 0), over: r2(over[x.id] || 0) };
+    }).sort(function(p, q){ return q.over - p.over || q.owing - p.owing || p.c.name.localeCompare(q.c.name); });
     var n = { all: rows.length, verified: 0, evidence: 0, declared: 0, none: 0 };
-    rows.forEach(function(r){ if(n[r.kind] != null && r.kind !== 'all') n[r.kind]++; });
-    var F = [['all', 'All', n.all], ['verified', 'Verified', n.verified], ['evidence', 'Evidence attached', n.evidence], ['declared', 'No evidence', n.declared], ['none', 'Overdue, nothing on file', n.none]];
+    rows.forEach(function(r){ n[r.kind]++; });
+    var F = [['all', 'All', n.all], ['verified', 'Verified', n.verified], ['evidence', 'Evidence attached', n.evidence], ['declared', 'No evidence', n.declared], ['none', 'Nothing on file', n.none]];
     if(!F.some(function(f){ return f[0] === whoFilter && (f[0] === 'all' || f[2]); })) whoFilter = 'all';
-    var html = '<div class="who-top"><p class="who-intro">Interest and fees are added only for customers with evidence they accepted these terms, and only on invoices issued after that date.'
-      + (termsUsable(d) ? '' : ' <b>Confirm what these terms allow on the Terms tab before anything is charged.</b>') + '</p>'
-      + (admin && !(acceptDraft && acceptDraft.docId === d.id) ? '<button type="button" class="btn primary sm" data-acc="new">+ Record acceptance</button>' : '') + '</div>'
-      + '<div class="who-chips" role="group" aria-label="Show">' + F.filter(function(f){ return f[0] === 'all' || f[2] || f[0] === whoFilter; }).map(function(f){ return '<button type="button" class="chip' + (whoFilter === f[0] ? ' on' : '') + '" data-who-f="' + f[0] + '" aria-pressed="' + (whoFilter === f[0]) + '"><span class="dot who-' + f[0] + '"></span>' + f[1] + ' <b>' + f[2] + '</b></button>'; }).join('') + '</div>';
-    if(acceptDraft && acceptDraft.docId === d.id) html += renderAcceptForm(d);
-    var shown = rows.filter(function(r){ return whoFilter === 'all' || r.kind === whoFilter; });
-    html += shown.length ? '<table class="tr-table who-table"><thead><tr><th>Customer</th><th>Status</th><th>Accepted</th><th>Evidence</th><th></th></tr></thead><tbody>'
+    var html = '<div class="who-top"><p class="who-intro">Choose a customer to see the terms they accepted. Interest and fees are added only with evidence of acceptance, and only on invoices issued after that date.</p>'
+      + (admin && !acceptDraft ? '<button type="button" class="btn primary sm" data-acc="new">+ Record acceptance</button>' : '') + '</div>'
+      + '<div class="who-bar"><input type="search" class="who-q" id="whoQ" placeholder="Search customers…" aria-label="Search customers" value="' + escapeHtml(whoQ) + '" />'
+      + '<div class="who-chips" role="group" aria-label="Show">' + F.filter(function(f){ return f[0] === 'all' || f[2] || f[0] === whoFilter; }).map(function(f){ return '<button type="button" class="chip' + (whoFilter === f[0] ? ' on' : '') + '" data-who-f="' + f[0] + '" aria-pressed="' + (whoFilter === f[0]) + '"><span class="dot who-' + f[0] + '"></span>' + f[1] + ' <b>' + f[2] + '</b></button>'; }).join('') + '</div></div>';
+    var ad = acceptDraft && termsDocById(acceptDraft.docId);
+    if(ad) html += renderAcceptForm(ad);
+    var q = whoQ.trim().toLowerCase();
+    var shown = rows.filter(function(r){ return (whoFilter === 'all' || r.kind === whoFilter) && (!q || r.c.name.toLowerCase().indexOf(q) >= 0); });
+    html += shown.length ? '<div class="who-wrap"><table class="tr-table who-table"><thead><tr><th>Customer</th><th>Terms</th><th>Status</th><th>Accepted</th><th>Evidence</th><th></th></tr></thead><tbody>'
       + shown.map(function(r){
-          if(r.m) return '<tr class="who-none"><td class="k">'+escapeHtml(r.m.name)+'<div class="tr-note">'+money(r.m.owing)+' overdue</div></td><td><span class="tchip no">Nothing on file</span></td><td class="muted">—</td><td class="muted">—</td>'
-            + '<td class="who-act">'+(admin ? '<button type="button" class="btn sm" data-acc-cust="'+escapeHtml(r.m.id)+'">Record</button>' : '')+'</td></tr>';
-          var a = r.a, all = r.kind === 'all', evs = evFor(a.id);
-          return '<tr><td class="k">'+escapeHtml(accWho(a))+(a.note ? '<div class="tr-note">'+escapeHtml(a.note)+'</div>' : '')+'</td>'
-            + '<td>'+(all ? '<span class="tchip no">Doesn’t count</span><div class="tr-note">Each customer or group needs its own evidence.</div>' : (GRADE_CHIP[a.evidence_grade] || GRADE_CHIP.declared))+'</td>'
-            + '<td>'+escapeHtml(fmt(a.accepted_on))+'<div class="tr-note">'+escapeHtml(ACCEPT_HOW[a.accepted_how] || '')+'</div></td>'
-            + '<td>' + (evs.length ? evs.map(function(e){ return '<div class="ev-item"><a href="#" data-ev-open="'+escapeHtml(e.id)+'">'+escapeHtml(evLabel(e))+'</a>'+(admin && e.grade !== 'verified' ? ' <button type="button" class="linkbtn" data-ev-del="'+escapeHtml(e.id)+'" title="Remove this evidence" aria-label="Remove evidence">✕</button>' : '')
+          var sel = r.c.id === chgCustId, a = r.a, all = a && !a.debtor_id && !a.group_id;
+          var lead = '<tr class="cwho-row' + (sel ? ' sel' : '') + (a ? '' : ' who-none') + '" data-who-cust="' + escapeHtml(r.c.id) + '" data-who-doc="' + escapeHtml(a ? a.document_id : '') + '" tabindex="0" aria-selected="' + sel + '">'
+            + '<td class="k">' + escapeHtml(r.c.name) + '<div class="tr-note">' + (r.over ? money(r.over) + ' overdue' : r.owing ? money(r.owing) + ' not yet due' : 'Nothing owing') + '</div></td>'
+            + '<td>' + (r.doc ? escapeHtml(r.doc.title) + (a.group_id ? '<div class="tr-note">' + escapeHtml(accWho(a)) + '</div>' : '') : '<span class="muted">—</span>') + '</td>';
+          if(!a) return lead + '<td><span class="tchip no">Nothing on file</span></td><td class="muted">—</td><td class="muted">—</td>'
+            + '<td class="who-act">' + (admin ? (termsDocs.length ? '<button type="button" class="btn sm" data-acc-cust="' + escapeHtml(r.c.id) + '">Record</button>' : '<button type="button" class="btn sm" data-who-addterms>Add terms first</button>') : '') + '</td></tr>';
+          var evs = evFor(a.id);
+          return lead + '<td>' + (all ? '<span class="tchip no">Doesn’t count</span>' : (GRADE_CHIP[a.evidence_grade] || GRADE_CHIP.declared)) + '</td>'
+            + '<td>' + escapeHtml(fmt(a.accepted_on)) + '<div class="tr-note">' + escapeHtml(ACCEPT_HOW[a.accepted_how] || '') + '</div></td>'
+            + '<td>' + (evs.length ? evs.map(function(e){ return '<div class="ev-item"><a href="#" data-ev-open="' + escapeHtml(e.id) + '">' + escapeHtml(evLabel(e)) + '</a>' + (admin && e.grade !== 'verified' ? ' <button type="button" class="linkbtn" data-ev-del="' + escapeHtml(e.id) + '" title="Remove this evidence" aria-label="Remove evidence">✕</button>' : '')
               + (e.email_subject || e.email_date ? '<div class="tr-note">Email' + (e.email_from ? ' from ' + escapeHtml(e.email_from) : '') + (e.email_date ? ', ' + escapeHtml(fmt(e.email_date)) : '') + (e.email_subject ? ': “' + escapeHtml(e.email_subject) + '”' : '') + (e.external_url ? ' · <a href="#" data-ev-mail="' + escapeHtml(e.id) + '">Open email</a>' : '') + '</div>' : '')
               + evCheckHtml(e) + '</div>'; }).join('') : '<span class="muted">None</span>')
-            + (admin && !all ? '<div><button type="button" class="linkbtn who-add-ev" data-acc-ev="'+escapeHtml(a.id)+'">+ Add evidence</button></div>' : '') + '</td>'
-            + '<td class="who-act">'+(admin ? '<button type="button" class="btn sm ghost" data-acc-del="'+escapeHtml(a.id)+'" title="Remove this record" aria-label="Remove this record">✕</button>' : '')+'</td></tr>';
-        }).join('') + '</tbody></table>'
-      : '<div class="empty-note">' + (rows.length ? 'Nothing in this view.' : 'No customers recorded yet, so nothing is charged under these terms.') + '</div>';
+            + (admin && a.debtor_id ? '<div><button type="button" class="linkbtn who-add-ev" data-acc-ev="' + escapeHtml(a.id) + '">+ Add evidence</button></div>' : '') + '</td>'
+            + '<td class="who-act">' + (admin && a.debtor_id ? '<button type="button" class="btn sm ghost" data-acc-del="' + escapeHtml(a.id) + '" title="Remove this record" aria-label="Remove this record">✕</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>'
+      : '<div class="empty-note">' + (rows.length ? 'No customers match.' : 'No customers with open invoices yet.') + '</div>';
     out.innerHTML = html;
     if(acceptDraft && acceptDraft.src === 'email') loadDraftEmails();
   }
-  document.getElementById('termsWho').addEventListener('click', function(e){ var f = e.target.closest('[data-who-f]'); if(f){ whoFilter = f.getAttribute('data-who-f'); renderWho(); } });
+  document.getElementById('termsWho').addEventListener('click', function(e){
+    var f = e.target.closest('[data-who-f]'); if(f){ whoFilter = f.getAttribute('data-who-f'); renderWho(); return; }
+    if(e.target.closest('[data-who-addterms]')){ termsStartAdd(); return; }
+    var row = e.target.closest('[data-who-cust]');
+    if(row && !e.target.closest('a,button,input,label,summary,details,.acc-form')) chgPickCustomer(row.getAttribute('data-who-cust') === chgCustId ? null : row.getAttribute('data-who-cust'));
+  });
+  document.getElementById('termsWho').addEventListener('keydown', function(e){
+    var row = e.target.closest && e.target.closest('[data-who-cust]');
+    if(row && e.target === row && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); chgPickCustomer(row.getAttribute('data-who-cust')); var r2_ = document.querySelector('#termsWho [data-who-cust="' + row.getAttribute('data-who-cust') + '"]'); if(r2_) r2_.focus(); }
+  });
+  document.getElementById('termsWho').addEventListener('input', function(e){
+    if(e.target.id !== 'whoQ') return; whoQ = e.target.value; var pos = e.target.selectionStart; renderWho(); var qi = document.getElementById('whoQ'); qi.focus(); try { qi.setSelectionRange(pos, pos); } catch(x){}
+  });
   function draftSingleDebtor(){
     var A = acceptDraft; if(!A) return null;
     if(A.mode === 'evidence'){ var a = termsAccepts.filter(function(x){ return x.id === A.accId; })[0]; return a && a.debtor_id ? a.debtor_id : null; }
@@ -1449,6 +1506,10 @@
   });
   whoEl.addEventListener('change', function(e){ var t = e.target; if(t.tagName === 'SELECT' || t.type === 'radio' || t.type === 'file' || t.type === 'checkbox') t.dispatchEvent(new Event('input', { bubbles: true })); });
   whoEl.addEventListener('click', async function(e){
+    if(e.target.closest('[data-who-f],[data-who-addterms]')) return;
+    var rowDoc = e.target.closest('[data-who-doc]');
+    if(e.target.closest('a,button') && rowDoc && rowDoc.getAttribute('data-who-doc')) termsSelId = rowDoc.getAttribute('data-who-doc');
+    if(!termsSel() && e.target.closest('[data-acc-cust],[data-acc="new"]')){ var dd0 = termsDefaultDoc(); if(dd0) termsSelId = dd0.id; }
     var d = termsSel(); if(!d) return;
     var open = e.target.closest('[data-ev-open]');
     if(open){

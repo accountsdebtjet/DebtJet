@@ -85,10 +85,10 @@ E = {
   ('No page errors', r"^\[\]$"),
  ],
  'run37': [
-  ('Interest & Fees starts on Terms', r"^start tab Terms$"),
+  ('Interest & Fees starts on Customers', r"^start tab Customers$"),
   ('Without terms, nothing is charged', r"^no terms \[('INV-\d+:No terms on file'(, )?)+\]$"),
   ('Banner explains where to start', r"^banner No interest or fees can be added yet"),
-  ('Rules locked until terms exist', r"^rules locked Add your terms above first\."),
+  ('Rules locked until terms exist', r"^rules locked Add your terms first\."),
   ('Limits pre-filled from the terms', r"^limits form \['12', 'due_date', 'Late payment fee:20:7'\]"),
   ('Rules above the terms are refused', r"^over limit dialog .*Interest rate 15% is above the 12% in the terms"),
   ('Rules within the terms are saved', r"^saved rules .*\"rate_pa\":0\.11"),

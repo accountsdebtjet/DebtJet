@@ -17,6 +17,7 @@ async def main():
         await pg.route('**/*', route)
         await pg.goto(APP); await pg.wait_for_timeout(800)
         await pg.click('.nav-btn[data-view="interest"]'); await pg.wait_for_timeout(400)
+        await pg.click('[data-chgtab="invoices"]'); await pg.wait_for_timeout(300)
         await pg.screenshot(path='chg1.png', full_page=True)
         kp = await pg.inner_text('#chgKpis'); print('KPIs:', kp.replace('\n',' | '))
         # waive INV-3112
@@ -30,7 +31,7 @@ async def main():
         row = await pg.evaluate("Array.from(document.querySelectorAll('#statementPaper tr')).map(t=>t.innerText).filter(t=>t.includes('INV-3112'))[0]")
         print('statement 3112 row:', row.replace('\t',' | '))
         # rules: manual mode + Day 10 backdated
-        await pg.click('.nav-btn[data-view="interest"]'); await pg.click('[data-chgtab="rules"]'); await pg.wait_for_timeout(200)
+        await pg.click('.nav-btn[data-view="interest"]'); await pg.evaluate("chgPickCustomer('cc99e913')"); await pg.click('[data-chgtab="rules"]'); await pg.wait_for_timeout(200)
         await pg.click('input[name="chgMode"][value="manual"]'); await pg.click('[data-start="10"]'); await pg.check('#chgBackdate'); await pg.wait_for_timeout(300)
         print('explain:', await pg.inner_text('#chgStartExplain'))
         await pg.screenshot(path='chg_rules.png', full_page=True)

@@ -1935,3 +1935,37 @@
   .tstrip + .card, .tstrip ~ .card:not([hidden]){margin-top:0;}
   .xp-auto{border-left:3px solid var(--success);background:var(--success-soft);color:var(--text);padding:8px 12px;font-size:13px;margin:0 0 12px;}
   .xp-auto b{color:var(--success);}
+
+/* Interest & Fees (12 Dec 2026, later): the figures beside the terms tile flip to show the details. */
+  .tinfo{position:relative;perspective:1200px;border-top:3px solid var(--ink);min-width:0;}
+  .tinfo .tstrip-cols{border-top:0;}
+  .tinfo-inner{position:relative;height:100%;transition:transform .45s ease;transform-style:preserve-3d;}
+  .tinfo.flipped .tinfo-inner{transform:rotateY(180deg);}
+  .tinfo-face{backface-visibility:hidden;-webkit-backface-visibility:hidden;height:100%;}
+  .tinfo-front{display:flex;align-items:stretch;}
+  .tinfo-front .tstrip-cols{flex:1;}
+  .tinfo-back{position:absolute;inset:0;transform:rotateY(180deg);overflow:auto;padding:8px 40px 8px 16px;background:var(--surface);}
+  .tinfo-dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 18px;font-size:12.5px;}
+  .tinfo-dl div{display:flex;gap:8px;min-width:0;}
+  .tinfo-dl dt{font-weight:700;color:var(--ink);white-space:nowrap;}
+  .tinfo-dl dd{margin:0;color:var(--text);min-width:0;}
+  .tinfo-flip{position:absolute;top:6px;right:8px;z-index:3;width:24px;height:22px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:2px;background:transparent;color:var(--text-muted);cursor:pointer;padding:0;}
+  .tinfo-flip:hover,.tinfo-flip[aria-pressed="true"]{color:var(--ink);border-color:var(--border-strong);background:var(--surface);}
+  .tinfo-flip:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+  .tinfo-flip svg{width:13px;height:13px;}
+  .tstrip-cols{border-top:0 !important;}
+  .who-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;}
+  .who-bar .who-chips{margin:0;}
+  .who-q{flex:0 1 240px;min-width:160px;border:1px solid var(--border-strong);border-radius:2px;padding:6px 10px;font:inherit;font-size:13px;background:var(--surface);color:var(--text);}
+  .cwho-row{cursor:pointer;}
+  .cwho-row:hover td{background:var(--surface-alt);}
+  .cwho-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .cwho-row.sel td{background:var(--surface-alt);}
+  .cwho-row.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent);}
+  @media (max-width:860px){ .tinfo{border-top:1px solid var(--border);} .tinfo-back{padding-right:36px;} }
+  .tinfo-back{padding:7px 40px 6px 16px;overflow:hidden;}
+  .tinfo-dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 18px;font-size:12px;line-height:17px;}
+  .tinfo-dl dd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  @media (max-width:860px){ .tinfo-dl{grid-template-columns:1fr;} }
+  .who-wrap{overflow-x:auto;max-width:100%;}
+  @media (max-width:860px){ .who-table{min-width:640px;} }
