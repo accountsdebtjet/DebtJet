@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap">
 <link rel="icon" type="image/svg+xml" href="assets/brand/debtjet-mark.svg" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="css/app.css?v=202612071259" />
+<link rel="stylesheet" href="css/app.css?v=202612120933" />
 
 <!-- AUTH -->
 <div class="auth-shell" id="authScreen">
@@ -332,11 +332,25 @@
     <section class="view" data-view="interest" hidden>
       <div class="kpi-row chg-kpis" id="chgKpis" hidden></div>
       <div class="seg" role="tablist">
-        <button type="button" class="seg-btn" data-chgtab="terms">Terms &amp; rules</button>
+        <button type="button" class="seg-btn" data-chgtab="terms">Terms</button>
+        <button type="button" class="seg-btn" data-chgtab="rules">What you charge</button>
+        <button type="button" class="seg-btn" data-chgtab="customers">Customers</button>
         <button type="button" class="seg-btn active" data-chgtab="invoices">Overdue invoices</button>
-        <button type="button" class="seg-btn" data-chgtab="calc">Calculator</button>
       </div>
       <div class="stmt-warn" id="chgBanner"></div>
+
+      <!-- Terms strip: which terms you're looking at, shared by Terms, Charge rules and Customers -->
+      <div class="tstrip" id="termsStrip" data-chgpane="terms rules customers" hidden>
+        <div class="tstrip-sel">
+          <div class="cp-tile dt-card tt-tile" id="termsTile"><div class="dt-inner"></div>
+            <button type="button" class="cp-btn" id="termsPickBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose other terms" title="Choose other terms"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <div class="tstrip-pop" id="termsPickPop" hidden>
+            <div id="termsList" role="listbox" aria-label="Your terms"></div>
+            <button type="button" class="tstrip-add" id="termsAddBtn">+ Add terms</button>
+          </div>
+        </div>
+        <div class="tstrip-cols" id="termsStripCols"></div>
+      </div>
 
       <div class="card" data-chgpane="invoices">
         <div class="card-body" style="padding-top:16px;">
@@ -373,9 +387,8 @@
       </div>
 
       <div class="card" data-chgpane="terms" hidden id="termsCard">
-        <div class="card-head"><h3>Your terms of trade</h3><span class="hint-r">You can only charge the interest and fees your terms allow</span></div>
+        <div class="card-head"><h3 id="termsAddTitle">Add terms</h3><button type="button" class="btn sm ghost" id="termsAddClose">Cancel</button></div>
         <div class="card-body">
-          <div id="termsList"></div>
           <div class="terms-add" id="termsAdd">
             <label class="terms-drop" id="termsDrop"><input type="file" id="termsFile" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden />
               <b id="termsDropTitle">Upload your terms</b><span>Terms of trade, terms of service or a credit application. PDF, Word (.docx) or text, up to 10 MB. Drop the file here or click to choose.</span></label>
@@ -391,7 +404,7 @@
       </div>
 
       <div class="card" data-chgpane="terms" hidden id="termsReviewCard">
-        <div class="card-head"><h3>What your terms say</h3><span class="hint-r" id="termsReviewMeta"></span></div>
+        <div class="card-head"><h3>Key points</h3><span class="hint-r" id="termsReviewMeta"></span><span class="tdoc-acts" id="termsDocActs"></span></div>
         <div class="card-body" id="termsReview"></div>
       </div>
 
@@ -400,7 +413,7 @@
         <div class="card-body" id="termsLimits"></div>
       </div>
 
-      <div class="card" data-chgpane="terms" hidden id="chgRules">
+      <div class="card" data-chgpane="rules" hidden id="chgRules">
         <div class="card-head"><h3 id="chgRulesTitle">What you charge</h3><span class="hint-r" id="chgRoleNote"></span></div>
         <div class="card-body">
           <div class="terms-locked" id="chgRulesLocked" hidden></div>
@@ -447,8 +460,8 @@
         </div>
       </div>
 
-      <div class="card" data-chgpane="terms" hidden id="termsWhoCard">
-        <div class="card-head"><h3>Customers who accepted these terms</h3><span class="hint-r">No evidence, no interest or fees</span></div>
+      <div class="card" data-chgpane="customers" hidden id="termsWhoCard">
+        <div class="card-head"><h3>Who accepted these terms</h3><span class="hint-r">No evidence, no interest or fees</span></div>
         <div class="card-body" id="termsWho"></div>
       </div>
 
@@ -606,23 +619,23 @@
 
 
 <!-- App code: plain scripts, loaded in this order. See js/README.md. -->
-<script src="js/core.js?v=202612071259"></script>
-<script src="js/activity.js?v=202612071259"></script>
-<script src="js/cases.js?v=202612071259"></script>
-<script src="js/dashboard.js?v=202612071259"></script>
-<script src="js/case-log.js?v=202612071259"></script>
-<script src="js/shell.js?v=202612071259"></script>
-<script src="js/letters.js?v=202612071259"></script>
-<script src="js/portal-integrations.js?v=202612071259"></script>
-<script src="js/statements.js?v=202612071259"></script>
-<script src="js/charges.js?v=202612071259"></script>
-<script src="js/statement-templates.js?v=202612071259"></script>
-<script src="js/interest-fees.js?v=202612071259"></script>
-<script src="js/accounts.js?v=202612071259"></script>
-<script src="js/history.js?v=202612071259"></script>
-<script src="js/settings.js?v=202612071259"></script>
-<script src="js/case-picker.js?v=202612071259"></script>
-<script src="js/letters-tabs.js?v=202612071259"></script>
-<script src="js/rec-procedures.js?v=202612071259"></script>
-<script src="js/recovery.js?v=202612071259"></script>
-<script src="js/main.js?v=202612071259"></script>
+<script src="js/core.js?v=202612120933"></script>
+<script src="js/activity.js?v=202612120933"></script>
+<script src="js/cases.js?v=202612120933"></script>
+<script src="js/dashboard.js?v=202612120933"></script>
+<script src="js/case-log.js?v=202612120933"></script>
+<script src="js/shell.js?v=202612120933"></script>
+<script src="js/letters.js?v=202612120933"></script>
+<script src="js/portal-integrations.js?v=202612120933"></script>
+<script src="js/statements.js?v=202612120933"></script>
+<script src="js/charges.js?v=202612120933"></script>
+<script src="js/statement-templates.js?v=202612120933"></script>
+<script src="js/interest-fees.js?v=202612120933"></script>
+<script src="js/accounts.js?v=202612120933"></script>
+<script src="js/history.js?v=202612120933"></script>
+<script src="js/settings.js?v=202612120933"></script>
+<script src="js/case-picker.js?v=202612120933"></script>
+<script src="js/letters-tabs.js?v=202612120933"></script>
+<script src="js/rec-procedures.js?v=202612120933"></script>
+<script src="js/recovery.js?v=202612120933"></script>
+<script src="js/main.js?v=202612120933"></script>

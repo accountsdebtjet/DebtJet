@@ -30,14 +30,14 @@ async def main():
         row = await pg.evaluate("Array.from(document.querySelectorAll('#statementPaper tr')).map(t=>t.innerText).filter(t=>t.includes('INV-3112'))[0]")
         print('statement 3112 row:', row.replace('\t',' | '))
         # rules: manual mode + Day 10 backdated
-        await pg.click('.nav-btn[data-view="interest"]'); await pg.click('[data-chgtab="terms"]'); await pg.wait_for_timeout(200)
+        await pg.click('.nav-btn[data-view="interest"]'); await pg.click('[data-chgtab="rules"]'); await pg.wait_for_timeout(200)
         await pg.click('input[name="chgMode"][value="manual"]'); await pg.click('[data-start="10"]'); await pg.check('#chgBackdate'); await pg.wait_for_timeout(300)
         print('explain:', await pg.inner_text('#chgStartExplain'))
         await pg.screenshot(path='chg_rules.png', full_page=True)
         await pg.click('[data-chgtab="invoices"]'); await pg.wait_for_timeout(300)
         print('banner:', (await pg.inner_text('#chgBanner'))[:120])
         print('KPIs preview:', (await pg.inner_text('#chgKpis')).replace('\n',' | '))
-        await pg.click('[data-chgtab="terms"]'); await pg.click('#chgSaveBtn'); await pg.wait_for_timeout(600)
+        await pg.click('[data-chgtab="rules"]'); await pg.click('#chgSaveBtn'); await pg.wait_for_timeout(600)
         await pg.click('[data-chgtab="invoices"]'); await pg.wait_for_timeout(300)
         # bulk approve pending
         await pg.select_option('#chgFilter','pending'); await pg.wait_for_timeout(200)
@@ -47,10 +47,6 @@ async def main():
         await pg.select_option('#chgFilter','all'); await pg.wait_for_timeout(200)
         print('KPIs after approve:', (await pg.inner_text('#chgKpis')).replace('\n',' | '))
         await pg.screenshot(path='chg2.png', full_page=True)
-        # calculator with demand basis
-        await pg.click('[data-chgtab="terms"]'); await pg.select_option('#chgStart','first_demand'); await pg.click('[data-chgtab="calc"]')
-        await pg.fill('#calcDue','2026-09-01'); await pg.fill('#calcDemand','2026-10-01'); await pg.wait_for_timeout(200)
-        print('calc:', (await pg.inner_text('#calcOut')).replace('\n',' | ')[:300])
-        await pg.screenshot(path='chg_calc.png')
+        await pg.click('[data-chgtab="rules"]'); await pg.select_option('#chgStart','first_demand')
         print(errs or 'NO ERRORS'); await b.close()
 asyncio.run(main())

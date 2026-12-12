@@ -12,7 +12,7 @@ E = {
  'run4': [
   ('Interest & Fees KPIs show the overdue total', r"^KPIs: Overdue invoices7\$27,232\.00 owing"),
   ('Waiving INV-3112 marks it Waived', r"^after waive: .*INV-3112.*Waived"),
-  ('Working shows the accepted terms', r"^working: .*Terms: “Seed terms of trade”, accepted 1 Jan 2026"),
+  ('Working shows the accepted terms', r"^working: .*Terms: “Terms of trade \(demo\)”, accepted 1 Jan 2026"),
   ('Working shows the interest sum', r"^working: .*Interest: \$4,781\.01 × 10% × \d+ days ÷ 365 = \$[\d,]+\.\d\d"),
   ('Statement row for INV-3112 says Overdue', r"^statement 3112 row: INV-3112.*Overdue$"),
   ('Grace-period explanation mentions backdating', r"^explain: .*backdated to the due date"),
@@ -85,7 +85,7 @@ E = {
   ('No page errors', r"^\[\]$"),
  ],
  'run37': [
-  ('Interest & Fees starts on Terms & rules', r"^start tab Terms & rules"),
+  ('Interest & Fees starts on Terms', r"^start tab Terms$"),
   ('Without terms, nothing is charged', r"^no terms \[('INV-\d+:No terms on file'(, )?)+\]$"),
   ('Banner explains where to start', r"^banner No interest or fees can be added yet"),
   ('Rules locked until terms exist', r"^rules locked Add your terms above first\."),
@@ -116,7 +116,7 @@ E = {
   ('No page errors', r"^\[\]$"),
  ],
  'run39': [
-  ('Overdue customers without evidence listed', r"^overdue list Bluestone Legal .*Record with evidence"),
+  ('Overdue customers without evidence listed', r"^overdue list .*Bluestone Legal.*Nothing on file.*Record"),
   ('Form pre-fills the customer', r"^prefilled \['Bluestone Legal'\]"),
   ('Saving without evidence is blocked', r"^no evidence blocked: Add the evidence"),
   ('Declared-only record saved as declared', r"^declared grade \['declared'\]"),

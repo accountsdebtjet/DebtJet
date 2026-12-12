@@ -82,6 +82,13 @@ These need a human sign-off. Agents can prepare drafts and question lists.
 - [x] **TAS minor civil claim limit:** $15,000 under SR 2023/77 reg 3 (from 10 Dec 2023), confirmed by the research on 1 Dec 2026; two older court pages still say $5,000.
 
 ## Recently done
+- 12 Dec 2026: Interest & Fees reworked (run64):
+  - Tabs are now Terms · What you charge · Customers · Overdue invoices. The Calculator tab is gone (run48 retired), and posting interest to Xero sits under Overdue invoices.
+  - "Your terms of trade" became a strip shared by the first three tabs. A flip tile on the left shows the terms name and type, with a green, amber or red bar for confirmed, to confirm, or can't be used. The back has Open/Edit, Review with DebtJet AI, Add terms and Remove. The arrow (bottom right) opens the list of terms. Beside it: Status, Interest (up to X% a year), Fees, Accepted by. The strip sits flush between the blue rules, with no rule over the tile.
+  - The upload box only shows when adding terms (or when there are none yet), with Cancel.
+  - Terms tab: the bullet summary is gone; "Key points" and "What these terms allow" stay.
+  - Customers tab: one table of who accepted and which overdue customers have nothing on file, with filter chips (All, Verified, Evidence attached, No evidence, Overdue with nothing on file) and "+ Record acceptance".
+  - Test data's "Seed terms of trade" renamed "Terms of trade (demo)".
 - 7 Dec 2026: case strip in Letters and Debt Recovery: the royal blue rule no longer runs over the case tile, so the tile's own colour bar is the top line there; the figures beside it keep the blue rule (run59).
 - 6 Dec 2026 (late): Letters of Demand top bar reworked. Template and "Draft with DebtJet AI" (with the DebtJet mark) on the left; Print and PDF (icon and word) and "Record as sent ▾" on the right, all in royal blue. Record as sent opens a menu asking how the letter went out (Google Workspace, Outlook, post, in person), which replaces the unlabelled send-via box. The duplicate Preview PDF button is gone; "Hide letter / Show letter" hides the preview (remembered on the device). The confirm before recording uses the DebtJet dialog (run63).
 - 6 Dec 2026 (late): the invoice-count symbol on tiles is now "INV" in a small box (dashboard and case tile). The case tile sits flush in its strip, touching the top rule, the bottom line and the divider on its right.

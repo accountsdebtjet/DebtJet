@@ -416,13 +416,18 @@
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = 'debtjet-interest-' + localTodayISO() + '.csv'; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
   });
+  /* Tabs (12 Dec 2026): Terms · What you charge · Customers share the terms strip; then Overdue invoices (with posting to Xero).
+     The Calculator tab was removed; its pane stays in the page, unused. */
+  var TERMS_TABS = { terms: 1, rules: 1, customers: 1 };
   function showChargeTab(t){
+    if(t === 'terms_rules') t = 'terms';
+    if(t === 'xero' || t === 'calc') t = 'invoices';
     chgTab = t;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-chgtab]'), function(b){ var on = b.getAttribute('data-chgtab') === t; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-chgpane]'), function(p){ p.hidden = p.getAttribute('data-chgpane').split(' ').indexOf(t) < 0; });
     if(t === 'invoices'){ renderXeroPosting(); if(xeroConnected && Date.now() - xpLoadedAt > 60000){ xpLoadedAt = Date.now(); loadXeroPostingOptions(); } }
-    if(t === 'terms') renderTermsTab();
+    if(TERMS_TABS[t]) renderTermsTab();
     if(curView === 'interest') setTimeout(shellRefresh, 0);
-    Array.prototype.forEach.call(document.querySelectorAll('[data-chgtab]'), function(b){ b.classList.toggle('active', b.getAttribute('data-chgtab') === t); });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-chgpane]'), function(p){ p.hidden = p.getAttribute('data-chgpane') !== t; });
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-chgtab]'), function(b){ b.addEventListener('click', function(){ showChargeTab(this.getAttribute('data-chgtab')); }); });
 
@@ -699,28 +704,104 @@
       fees: (L.fees || []).map(function(f){ return { name: f.name, type: f.type, amount: f.max_amount, applies: f.applies, after_days: f.min_after_days || 1 }; }) };
   }
   // ---- Render ----
+  var termsAdding = false;
+  function termsChip(d){
+    return !TERMS_CHARGE_KINDS[d.kind] && d.reviewed_at ? '<span class="tchip no">Can’t be used for charges</span>'
+      : termsConfirmed(d) ? '<span class="tchip ok">Confirmed</span>' : d.reviewed_at ? '<span class="tchip todo">Confirm what it allows</span>' : '<span class="tchip">Not reviewed</span>';
+  }
+  function termsWhoText(d){
+    var who = termsAccepts.filter(function(a){ return a.document_id === d.id; }), n = termsCoverage(d);
+    return who.some(function(a){ return !a.debtor_id && !a.group_id; }) ? 'all customers' : n ? n + ' customer' + (n === 1 ? '' : 's') : 'no customers yet';
+  }
   function renderTermsTab(){
     var list = document.getElementById('termsList'); if(!list) return;
-    var admin = canEditPayments();
-    list.innerHTML = termsDocs.map(function(d){
-      var on = d.id === termsSelId, busy = !!termsBusy[d.id], n = termsCoverage(d);
-      var chip = !TERMS_CHARGE_KINDS[d.kind] && d.reviewed_at ? '<span class="tchip no">Can’t be used for charges</span>'
-        : termsConfirmed(d) ? '<span class="tchip ok">Confirmed</span>' : d.reviewed_at ? '<span class="tchip todo">Confirm what it allows</span>' : '';
-      var who = termsAccepts.filter(function(a){ return a.document_id === d.id; });
-      var whoTxt = who.some(function(a){ return !a.debtor_id && !a.group_id; }) ? 'all customers' : n ? n + ' customer' + (n === 1 ? '' : 's') : 'no customers yet';
-      return '<div class="terms-doc'+(on ? ' sel' : '')+'" data-tdoc="'+escapeHtml(d.id)+'">'
-        + '<div class="meta"><b>'+escapeHtml(d.title)+chip+'</b>'
-        + '<span>'+escapeHtml(TERMS_KIND[d.kind] || 'Document')+' · '+(d.source === 'upload' ? escapeHtml(d.file_name || 'File') : 'Written in DebtJet')+' · '+(busy ? 'DebtJet AI is reading it…' : d.reviewed_at ? 'reviewed ' + escapeHtml(fmt(d.reviewed_at)) : 'not reviewed yet')+' · accepted by '+whoTxt+'</span></div>'
-        + '<div class="chg-acts">'
-        +   '<button type="button" data-tact="open">'+(d.source === 'upload' ? 'Open' : 'Edit')+'</button>'
-        +   '<button type="button" class="go" data-tact="review"'+(busy ? ' disabled' : '')+'>'+AI_MARK+(d.reviewed_at ? 'Review again' : 'Review')+'</button>'
-        +   (admin ? '<button type="button" data-tact="remove" title="Remove this document" aria-label="Remove">✕</button>' : '')
-        + '</div></div>';
-    }).join('');
-    document.getElementById('termsDropTitle').textContent = termsDocs.length ? 'Add another set of terms' : 'Upload your terms';
-    document.getElementById('termsAdd').hidden = !document.getElementById('termsEditor').hidden;
+    var admin = canEditPayments(), d = termsSel();
+    // The picker list (inside the strip's drop-down)
+    list.innerHTML = termsDocs.map(function(x){
+      var on = x.id === termsSelId;
+      return '<button type="button" role="option" aria-selected="'+on+'" class="tpick-row'+(on ? ' sel' : '')+'" data-tdoc="'+escapeHtml(x.id)+'"><b>'+escapeHtml(x.title)+'</b>'+termsChip(x)
+        + '<span>'+escapeHtml(TERMS_KIND[x.kind] || 'Document')+' · accepted by '+escapeHtml(termsWhoText(x))+'</span></button>';
+    }).join('') || '<div class="cp-empty">No terms yet.</div>';
+    document.getElementById('termsAddBtn').hidden = !admin;
+    // The strip: the terms as a flip tile (like the case tile in Letters of Demand)
+    termsTileRender(d, admin);
+    var cols = document.getElementById('termsStripCols');
+    if(!d) cols.innerHTML = admin ? '<div class="cp-col"><span class="cp-v"><button type="button" class="btn primary sm" data-tstrip-add>+ Add your terms</button></span></div>' : '';
+    else {
+      var L = d.limits || null, I = L && L.interest || {}, fees = L && L.fees || [];
+      var recs = termsAccepts.filter(function(a){ return a.document_id === d.id && (a.debtor_id || a.group_id); });
+      var noEv = recs.filter(function(a){ return !a.evidence_grade || a.evidence_grade === 'declared'; }).length;
+      cols.innerHTML = [
+        ['Status', termsChip(d)],
+        ['Interest', L ? (I.allowed && I.max_rate_pa ? '<b>Up to ' + r2(I.max_rate_pa * 100) + '%</b> a year' : '<span class="cp-none">None</span>') : '<span class="cp-none">Not confirmed</span>'],
+        ['Fees', L ? (fees.length ? '<b>' + fees.length + '</b> fee' + (fees.length === 1 ? '' : 's') : '<span class="cp-none">None</span>') : '<span class="cp-none">Not confirmed</span>'],
+        ['Accepted by', '<b>' + escapeHtml(termsWhoText(d)) + '</b>' + (noEv ? '<span class="cp-sub cp-warn">' + noEv + ' without evidence</span>' : '')]
+      ].map(function(x){ return '<div class="cp-col"><span class="cp-k">' + x[0] + '</span><span class="cp-v">' + x[1] + '</span></div>'; }).join('');
+    }
+    // Buttons for the selected document (on the Key points heading)
+    document.getElementById('termsDocActs').innerHTML = '';
+    // Add terms: shown when adding, editing, or when there are none yet
+    var editing = !document.getElementById('termsEditor').hidden, showAdd = chgTab === 'terms' && (termsAdding || editing || !termsDocs.length);
+    document.getElementById('termsCard').hidden = !showAdd;
+    document.getElementById('termsAddClose').hidden = !termsDocs.length;
+    document.getElementById('termsAddTitle').textContent = editing ? (termsEditId ? 'Edit terms' : 'Write your terms') : termsDocs.length ? 'Add terms' : 'Add your terms';
+    document.getElementById('termsDropTitle').textContent = termsDocs.length ? 'Upload another set of terms' : 'Upload your terms';
+    document.getElementById('termsAdd').hidden = editing;
+    document.getElementById('termsReviewCard').hidden = chgTab !== 'terms' || !d;
+    document.getElementById('termsLimitsCard').hidden = chgTab !== 'terms' || !d;
     renderTermsReview(); renderLimits(); renderRulesHints(); renderWho();
   }
+  /* Terms tile: front = title, kind and the status colour bar (green confirmed, amber to confirm, red can't be used);
+     back = reviewed and accepted-by lines, plus Open, Review with DebtJet AI, Add terms and Remove. The flip icon sits top right,
+     the list arrow bottom right on both sides. */
+  var termsFlipped = false;
+  var TT_ICONS = {
+    open: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+    add: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    remove: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+  };
+  function termsTileRender(d, admin){
+    var card = document.getElementById('termsTile'), inner = card.querySelector('.dt-inner');
+    if(!d){ termsFlipped = false; card.className = 'cp-tile dt-card tt-tile tt-none'; inner.innerHTML = '<div class="dt-face dt-front cp-empty-tile">' + (termsDocs.length ? 'Choose terms' : 'No terms yet') + '</div>'; return; }
+    var tone = !TERMS_CHARGE_KINDS[d.kind] && d.reviewed_at ? 'no' : termsConfirmed(d) ? 'ok' : 'todo', f = termsFlipped, busy = !!termsBusy[d.id];
+    card.className = 'cp-tile dt-card tt-tile tt-' + tone + (f ? ' flipped' : '');
+    var acts = [['open', d.source === 'upload' ? 'Open the document' : 'Edit the terms', d.source === 'upload' ? TT_ICONS.open : TT_ICONS.edit],
+      ['review', (d.reviewed_at ? 'Review again' : 'Review') + ' with DebtJet AI', AI_MARK]];
+    if(admin) acts.push(['add', 'Add terms', TT_ICONS.add], ['remove', 'Remove these terms', TT_ICONS.remove]);
+    inner.innerHTML = '<button type="button" class="dt-face dt-front" data-tt-flip aria-label="' + escapeHtml(d.title + '. Show details') + '"' + (f ? ' tabindex="-1" aria-hidden="true"' : '') + '>'
+      + '<b class="dt-name">' + escapeHtml(d.title) + '</b><span class="tt-kind">' + escapeHtml(TERMS_KIND[d.kind] || 'Document') + '</span>'
+      + '<span class="dt-corner">' + DASH_FLIP + '</span></button>'
+      + '<div class="dt-face dt-back"' + (f ? '' : ' aria-hidden="true"') + '>'
+      + '<button type="button" class="dt-back-main" data-tt-flip aria-label="Turn back over"' + (f ? '' : ' tabindex="-1"') + '>'
+      + '<span class="dt-line"><span>' + (busy ? 'DebtJet AI is reading it…' : d.reviewed_at ? 'Reviewed ' + escapeHtml(fmt(d.reviewed_at)) : 'Not reviewed yet') + '</span></span>'
+      + '<span class="dt-line"><span>' + (d.source === 'upload' ? escapeHtml(d.file_name || 'File') : 'Written in DebtJet') + '</span></span>'
+      + '<span class="dt-corner">' + DASH_FLIP + '</span></button>'
+      + '<span class="dt-links" data-tdoc="' + escapeHtml(d.id) + '">' + acts.map(function(x){ return '<button type="button" class="dt-go" data-tact="' + x[0] + '" aria-label="' + escapeHtml(x[1]) + '" title="' + escapeHtml(x[1]) + '"' + (f ? '' : ' tabindex="-1"') + (x[0] === 'review' && busy ? ' disabled' : '') + '>' + x[2] + '</button>'; }).join('') + '</span></div>';
+  }
+  document.getElementById('termsTile').addEventListener('click', function(e){
+    if(e.target.closest('#termsPickBtn')) return;
+    var go = e.target.closest('[data-tact]');
+    if(go){ if(go.getAttribute('data-tact') === 'add'){ termsStartAdd(); return; } termsDocClick(e); return; }
+    if(e.target.closest('[data-tt-flip]')){ termsFlipped = !termsFlipped; termsTileRender(termsSel(), canEditPayments()); var fc = document.querySelector('#termsTile ' + (termsFlipped ? '.dt-back-main' : '.dt-front')); if(fc) fc.focus(); }
+  });
+  function termsPick(open){
+    var pop = document.getElementById('termsPickPop'), btn = document.getElementById('termsPickBtn');
+    pop.hidden = !open; btn.setAttribute('aria-expanded', String(!!open));
+    if(open){ var f = pop.querySelector('.tpick-row.sel') || pop.querySelector('.tpick-row, .tstrip-add'); if(f) f.focus(); }
+  }
+  document.getElementById('termsPickBtn').addEventListener('click', function(){ termsPick(document.getElementById('termsPickPop').hidden); });
+  document.getElementById('termsPickPop').addEventListener('keydown', function(e){
+    var items = Array.prototype.slice.call(this.querySelectorAll('.tpick-row, .tstrip-add:not([hidden])')), i = items.indexOf(document.activeElement);
+    if(e.key === 'Escape'){ e.preventDefault(); termsPick(false); document.getElementById('termsPickBtn').focus(); }
+    else if(e.key === 'ArrowDown' && items.length){ e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if(e.key === 'ArrowUp' && items.length){ e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+  document.addEventListener('mousedown', function(e){ if(!document.getElementById('termsPickPop').hidden && !e.target.closest('.tstrip-sel')) termsPick(false); });
+  function termsStartAdd(){ termsPick(false); termsAdding = true; if(chgTab !== 'terms') showChargeTab('terms'); else renderTermsTab(); var c = document.getElementById('termsCard'); if(c.scrollIntoView) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  document.getElementById('termsAddBtn').addEventListener('click', termsStartAdd);
+  document.getElementById('termsStripCols').addEventListener('click', function(e){ if(e.target.closest('[data-tstrip-add]')) termsStartAdd(); });
+  document.getElementById('termsAddClose').addEventListener('click', function(){ termsAdding = false; if(!document.getElementById('termsEditor').hidden) closeTermsEditor(); else renderTermsTab(); });
   function renderTermsReview(){
     var d = termsSel(), out = document.getElementById('termsReview'), meta = document.getElementById('termsReviewMeta');
     meta.textContent = d && d.reviewed_at ? 'DebtJet AI · ' + d.title + ' · ' + fmt(d.reviewed_at) : '';
@@ -728,10 +809,8 @@
     if(termsBusy[d.id]){ out.innerHTML = '<div class="tr-busy">'+AI_MARK+'<span>DebtJet AI is reading “'+escapeHtml(d.title)+'”. This usually takes under a minute.</span></div>'; return; }
     var R = d.review;
     if(!R){ out.innerHTML = '<div class="tr-actions"><button type="button" class="btn ai-btn" data-tr="review">'+AI_MARK+'Review with DebtJet AI</button><span class="hint-r">Lists the key points about payment, interest and fees.</span></div>'; return; }
-    var pts = Array.isArray(R.summary_points) ? R.summary_points : String(R.summary || '').split(/(?<=\.)\s+(?=[A-Z])/).filter(Boolean);
     var html = R.is_terms === false ? '<div class="ai-flag caution">This doesn’t look like terms of trade or service.</div>' : '';
-    html += '<ul class="tr-sum">' + pts.map(function(t){ return '<li>'+escapeHtml(t)+'</li>'; }).join('') + '</ul>';
-    html += '<h4 class="sub-h">Key points</h4><table class="tr-table"><thead><tr><th>Topic</th><th>What your terms say</th><th></th></tr></thead><tbody>'
+    html += '<table class="tr-table"><thead><tr><th>Topic</th><th>What your terms say</th><th></th></tr></thead><tbody>'
       + (R.key_points || []).map(function(k){ return '<tr><td class="k">'+escapeHtml(k.topic)+'</td><td>'+escapeHtml(k.finding)+(k.clause ? ' <span class="src-tag">'+escapeHtml(clauseLabel(k.clause))+'</span>' : '')+'</td><td><span class="eff '+escapeHtml(k.effect)+'">'+(TR_EFF[k.effect] || '')+'</span></td></tr>'; }).join('')
       + '</tbody></table>';
     var extra = [];
@@ -888,7 +967,7 @@
   // ---- Actions ----
   function selectTerms(id){
     if(termsSelId === id) return;
-    termsSelId = id; limitsDraft = null; acceptDraft = null;
+    termsSelId = id; termsFlipped = false; limitsDraft = null; acceptDraft = null;
     loadRulesForm(termsSel()); renderTermsTab(); renderCalculator(); renderChargesPortal();
   }
   async function reviewTerms(id, focus){
@@ -901,6 +980,7 @@
     loadRulesForm(termsSel()); renderTermsTab();
   }
   async function addTermsDoc(row){
+    termsAdding = false;
     var ins = await sb.from('org_terms_documents').insert(row).select('*').single();
     if(ins.error){ toast('Could not save: ' + ins.error.message); return; }
     termsDocs.unshift(ins.data); termsSelId = ins.data.id; limitsDraft = null; acceptDraft = null;
@@ -953,11 +1033,13 @@
       await addTermsDoc({ org_id: currentOrg.id, title: title.slice(0, 120), source: 'text', body_text: text });
     }
   });
-  document.getElementById('termsList').addEventListener('click', async function(e){
+  document.getElementById('termsList').addEventListener('click', termsDocClick);
+  document.getElementById('termsDocActs').addEventListener('click', termsDocClick);
+  async function termsDocClick(e){
     var row = e.target.closest('[data-tdoc]'); if(!row) return;
     var id = row.getAttribute('data-tdoc'), d = termsDocById(id); if(!d) return;
     var act = e.target.closest('[data-tact]'); act = act ? act.getAttribute('data-tact') : null;
-    if(!act){ selectTerms(id); return; }
+    if(!act){ termsPick(false); selectTerms(id); document.getElementById('termsPickBtn').focus(); return; }
     if(act === 'review') return reviewTerms(id);
     if(act === 'open'){
       if(d.source !== 'upload'){ selectTerms(id); openTermsEditor(d); return; }
@@ -981,7 +1063,7 @@
       loadRulesForm(termsSel()); renderTermsTab(); renderChargesPortal(); toast('Removed.');
       await loadCases(); renderDashboard();
     }
-  });
+  }
   document.getElementById('termsReview').addEventListener('click', function(e){
     var b = e.target.closest('[data-tr]'); if(!b) return;
     if(b.getAttribute('data-tr') === 'review' && termsSelId) reviewTerms(termsSelId);
@@ -1094,38 +1176,46 @@
       return { id: id, name: d ? d.name : 'Customer', owing: r2(by[id]), declared: acceptanceFor(id, true) };
     }).sort(function(a, b){ return b.owing - a.owing; });
   }
+  /* Customers tab (12 Dec 2026): one list of who accepted these terms and which overdue customers have nothing on file,
+     with filter chips. Evidence decides whether interest and fees can be added. */
+  var whoFilter = 'all';
   function renderWho(){
     var d = termsSel(), out = document.getElementById('termsWho'), admin = canEditPayments();
     if(!d){ out.innerHTML = '<div class="empty-note">Add your terms first.</div>'; return; }
     var recs = termsAccepts.filter(function(a){ return a.document_id === d.id; })
       .sort(function(a, b){ return accWho(a).localeCompare(accWho(b)); });
-    var n = { verified: 0, evidence: 0, declared: 0 };
-    recs.forEach(function(a){ if(a.debtor_id || a.group_id) n[a.evidence_grade || 'declared']++; });
-    var html = '<p class="hint-r" style="margin:0 0 10px;">Interest and fees are only added for customers with evidence that they accepted these terms: a signed document or email you attach, or a record DebtJet verifies from a connected app. Invoices issued before the date they accepted are never charged.'
-      + (termsUsable(d) ? '' : ' <b>These terms can’t be used for charges until you confirm what they allow.</b>') + '</p>'
-      + '<div class="acc-chips"><span class="tchip ok">Verified ' + n.verified + '</span><span class="tchip ok">Evidence attached ' + n.evidence + '</span><span class="tchip todo">No evidence ' + n.declared + '</span></div>';
-    html += recs.length ? '<table class="tr-table"><thead><tr><th>Customer</th><th>Accepted</th><th>How</th><th>Evidence</th><th>Status</th><th></th></tr></thead><tbody>'
-      + recs.map(function(a){
-          var all = !a.debtor_id && !a.group_id, evs = evFor(a.id);
-          return '<tr><td class="k">'+escapeHtml(accWho(a))+'</td><td>'+escapeHtml(fmt(a.accepted_on))+'</td><td>'+escapeHtml(ACCEPT_HOW[a.accepted_how] || '')+(a.note ? '<div class="tr-note">'+escapeHtml(a.note)+'</div>' : '')+'</td>'
-            + '<td>' + evs.map(function(e){ return '<div class="ev-item"><a href="#" data-ev-open="'+escapeHtml(e.id)+'">'+escapeHtml(evLabel(e))+'</a>'+(admin && e.grade !== 'verified' ? ' <button type="button" class="linkbtn" data-ev-del="'+escapeHtml(e.id)+'" title="Remove this evidence" aria-label="Remove evidence">✕</button>' : '')
-              + (e.email_subject || e.email_date ? '<div class="tr-note">Email' + (e.email_from ? ' from ' + escapeHtml(e.email_from) : '') + (e.email_date ? ', ' + escapeHtml(fmt(e.email_date)) : '') + (e.email_subject ? ': “' + escapeHtml(e.email_subject) + '”' : '') + (e.external_url ? ' · <a href="#" data-ev-mail="' + escapeHtml(e.id) + '">Open email</a>' : '') + '</div>' : '')
-              + evCheckHtml(e) + '</div>'; }).join('')
-            + (admin && !all ? '<button type="button" class="btn sm" data-acc-ev="'+escapeHtml(a.id)+'">+ Evidence</button>' : '') + '</td>'
-            + '<td>'+(all ? '<span class="tchip no">Doesn’t count</span><div class="tr-note">Each customer or group needs its own evidence.</div>' : (GRADE_CHIP[a.evidence_grade] || GRADE_CHIP.declared))+'</td>'
-            + '<td>'+(admin ? '<button type="button" class="btn sm ghost" data-acc-del="'+escapeHtml(a.id)+'" title="Remove record" aria-label="Remove record">✕</button>' : '')+'</td></tr>';
-        }).join('') + '</tbody></table>'
-      : '<div class="empty-note">No customers recorded yet, so nothing is charged under these terms.</div>';
-    var miss = overdueWithoutEvidence();
-    if(miss.length) html += '<h4 class="sub-h">Overdue customers with no evidence on file <span class="hint-r" style="font-weight:400;">(no interest or fees for them)</span></h4>'
-      + '<div class="acc-miss">' + miss.slice(0, 8).map(function(m){ return '<div class="acc-miss-row"><b>'+escapeHtml(m.name)+'</b><span>'+money(m.owing)+' overdue'+(m.declared ? ' · recorded without evidence' : '')+'</span>'
-          + (admin ? '<button type="button" class="btn sm" data-acc-cust="'+escapeHtml(m.id)+'"'+(m.declared ? ' data-acc-existing="'+escapeHtml(m.declared.id)+'"' : '')+'>'+(m.declared ? '+ Add evidence' : '+ Record with evidence')+'</button>' : '')+'</div>'; }).join('')
-      + (miss.length > 8 ? '<div class="fine">and ' + (miss.length - 8) + ' more.</div>' : '') + '</div>';
+    var rows = recs.map(function(a){ var all = !a.debtor_id && !a.group_id; return { kind: all ? 'all' : (a.evidence_grade || 'declared'), a: a }; });
+    var miss = overdueWithoutEvidence().filter(function(m){ return !m.declared; });
+    miss.forEach(function(m){ rows.push({ kind: 'none', m: m }); });
+    var n = { all: rows.length, verified: 0, evidence: 0, declared: 0, none: 0 };
+    rows.forEach(function(r){ if(n[r.kind] != null && r.kind !== 'all') n[r.kind]++; });
+    var F = [['all', 'All', n.all], ['verified', 'Verified', n.verified], ['evidence', 'Evidence attached', n.evidence], ['declared', 'No evidence', n.declared], ['none', 'Overdue, nothing on file', n.none]];
+    if(!F.some(function(f){ return f[0] === whoFilter && (f[0] === 'all' || f[2]); })) whoFilter = 'all';
+    var html = '<div class="who-top"><p class="who-intro">Interest and fees are added only for customers with evidence they accepted these terms, and only on invoices issued after that date.'
+      + (termsUsable(d) ? '' : ' <b>Confirm what these terms allow on the Terms tab before anything is charged.</b>') + '</p>'
+      + (admin && !(acceptDraft && acceptDraft.docId === d.id) ? '<button type="button" class="btn primary sm" data-acc="new">+ Record acceptance</button>' : '') + '</div>'
+      + '<div class="who-chips" role="group" aria-label="Show">' + F.filter(function(f){ return f[0] === 'all' || f[2] || f[0] === whoFilter; }).map(function(f){ return '<button type="button" class="chip' + (whoFilter === f[0] ? ' on' : '') + '" data-who-f="' + f[0] + '" aria-pressed="' + (whoFilter === f[0]) + '"><span class="dot who-' + f[0] + '"></span>' + f[1] + ' <b>' + f[2] + '</b></button>'; }).join('') + '</div>';
     if(acceptDraft && acceptDraft.docId === d.id) html += renderAcceptForm(d);
-    else if(admin) html += '<div class="tr-actions"><button type="button" class="btn" data-acc="new">+ Record customers who accepted these terms</button></div>';
+    var shown = rows.filter(function(r){ return whoFilter === 'all' || r.kind === whoFilter; });
+    html += shown.length ? '<table class="tr-table who-table"><thead><tr><th>Customer</th><th>Status</th><th>Accepted</th><th>Evidence</th><th></th></tr></thead><tbody>'
+      + shown.map(function(r){
+          if(r.m) return '<tr class="who-none"><td class="k">'+escapeHtml(r.m.name)+'<div class="tr-note">'+money(r.m.owing)+' overdue</div></td><td><span class="tchip no">Nothing on file</span></td><td class="muted">—</td><td class="muted">—</td>'
+            + '<td class="who-act">'+(admin ? '<button type="button" class="btn sm" data-acc-cust="'+escapeHtml(r.m.id)+'">Record</button>' : '')+'</td></tr>';
+          var a = r.a, all = r.kind === 'all', evs = evFor(a.id);
+          return '<tr><td class="k">'+escapeHtml(accWho(a))+(a.note ? '<div class="tr-note">'+escapeHtml(a.note)+'</div>' : '')+'</td>'
+            + '<td>'+(all ? '<span class="tchip no">Doesn’t count</span><div class="tr-note">Each customer or group needs its own evidence.</div>' : (GRADE_CHIP[a.evidence_grade] || GRADE_CHIP.declared))+'</td>'
+            + '<td>'+escapeHtml(fmt(a.accepted_on))+'<div class="tr-note">'+escapeHtml(ACCEPT_HOW[a.accepted_how] || '')+'</div></td>'
+            + '<td>' + (evs.length ? evs.map(function(e){ return '<div class="ev-item"><a href="#" data-ev-open="'+escapeHtml(e.id)+'">'+escapeHtml(evLabel(e))+'</a>'+(admin && e.grade !== 'verified' ? ' <button type="button" class="linkbtn" data-ev-del="'+escapeHtml(e.id)+'" title="Remove this evidence" aria-label="Remove evidence">✕</button>' : '')
+              + (e.email_subject || e.email_date ? '<div class="tr-note">Email' + (e.email_from ? ' from ' + escapeHtml(e.email_from) : '') + (e.email_date ? ', ' + escapeHtml(fmt(e.email_date)) : '') + (e.email_subject ? ': “' + escapeHtml(e.email_subject) + '”' : '') + (e.external_url ? ' · <a href="#" data-ev-mail="' + escapeHtml(e.id) + '">Open email</a>' : '') + '</div>' : '')
+              + evCheckHtml(e) + '</div>'; }).join('') : '<span class="muted">None</span>')
+            + (admin && !all ? '<div><button type="button" class="linkbtn who-add-ev" data-acc-ev="'+escapeHtml(a.id)+'">+ Add evidence</button></div>' : '') + '</td>'
+            + '<td class="who-act">'+(admin ? '<button type="button" class="btn sm ghost" data-acc-del="'+escapeHtml(a.id)+'" title="Remove this record" aria-label="Remove this record">✕</button>' : '')+'</td></tr>';
+        }).join('') + '</tbody></table>'
+      : '<div class="empty-note">' + (rows.length ? 'Nothing in this view.' : 'No customers recorded yet, so nothing is charged under these terms.') + '</div>';
     out.innerHTML = html;
     if(acceptDraft && acceptDraft.src === 'email') loadDraftEmails();
   }
+  document.getElementById('termsWho').addEventListener('click', function(e){ var f = e.target.closest('[data-who-f]'); if(f){ whoFilter = f.getAttribute('data-who-f'); renderWho(); } });
   function draftSingleDebtor(){
     var A = acceptDraft; if(!A) return null;
     if(A.mode === 'evidence'){ var a = termsAccepts.filter(function(x){ return x.id === A.accId; })[0]; return a && a.debtor_id ? a.debtor_id : null; }
