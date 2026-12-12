@@ -25,7 +25,7 @@ E = {
   ('Xero account list includes Interest Income', r"^settings open True acc opts .*'270 · Interest Income \(Other Income\)'"),
   ('Six invoices are ready to post', r"^ready rows 6 6 invoices"),
   ('Posting summary uses the chosen account and tax', r"^summary 270 · Interest Income · BAS Excluded, tax exclusive · due in 7 days"),
-  ('Selecting all offers 6 drafts', r"^sel 6 selected .*Create 6 draft invoices in Xero"),
+  ('Saving the settings posts the 6 drafts automatically', r"^auto Automatic\. .*\| 6$"),
   ('Posted body carries the invoice and rate', r"^posted body .*\"invoice_id\":\"i3109\".*\"rate_pa\":0\.1"),
   ('After posting, nothing left to post', r"Nothing to post right now\."),
   ('Rows show Draft in Xero after posting', r"^posted status \['Approved', 'Draft in Xero', 'Draft in Xero', 'Draft in Xero', 'Draft in Xero', 'Draft in Xero'\]"),

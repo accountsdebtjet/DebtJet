@@ -261,6 +261,7 @@
       sb.from('charge_posting_settings').select('*').eq('org_id', currentOrg.id).maybeSingle()
     ]);
     xpSettingsRow = pr[1].data || null;
+    if(typeof xpAutoPost === 'function') setTimeout(function(){ xpAutoPost(); }, 0);
     postingsByInv = {}; chargeInvoiceIds = {}; syncedPosted = {};
     var postings = pr[0].data || [];
     postings.forEach(function(p){ (postingsByInv[p.invoice_id] = postingsByInv[p.invoice_id] || []).push(p); });

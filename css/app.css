@@ -1933,3 +1933,5 @@
   @media (max-width:860px){ .tstrip-sel{border-right:0;} .tstrip-cols{border-top:1px solid var(--border);} }
   .tstrip{margin-bottom:0;border-bottom:0;}
   .tstrip + .card, .tstrip ~ .card:not([hidden]){margin-top:0;}
+  .xp-auto{border-left:3px solid var(--success);background:var(--success-soft);color:var(--text);padding:8px 12px;font-size:13px;margin:0 0 12px;}
+  .xp-auto b{color:var(--success);}

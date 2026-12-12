@@ -378,6 +378,7 @@
     chgSelected = {};
     await loadCases(); renderDashboard(); renderCasesTable(currentCaseFilter || 'all');
     renderChargesPortal(); renderStatementPreview();
+    if(decision === 'apply') setTimeout(function(){ xpAutoPost(ids); }, 0);
     toast((decision === 'apply' ? 'Charges applied to ' : decision === 'waive' ? 'Charges waived on ' : 'Back to the rule for ') + ids.length + ' invoice' + (ids.length === 1 ? '' : 's') + '.');
   }
   document.getElementById('chgTable').addEventListener('click', function(e){
@@ -465,7 +466,9 @@
       notice.innerHTML = '<div class="ai-flag info">Connect Xero to post interest as draft invoices. <button type="button" class="linkbtn" data-src-open>Connect or import</button></div>';
     } else if(!chargesOn()){
       notice.innerHTML = '<div class="ai-flag caution">No interest can be posted yet: no customer has accepted terms that are on file. Set this up on the Terms &amp; rules tab.</div>';
-    } else notice.innerHTML = '';
+    } else notice.innerHTML = xpSetupReady()
+      ? '<div class="xp-auto"><b>Automatic.</b> When an invoice’s charges are applied, DebtJet creates a draft interest invoice in Xero for you to approve there. Interest that builds up later is listed below to top up.</div>'
+      : '<div class="ai-flag caution">Choose the Xero account and tax rate below to turn on automatic posting.</div>';
     // Settings
     var s = xpSettingsRow || {};
     var acc = document.getElementById('xpAccount'), tax = document.getElementById('xpTax');
@@ -564,6 +567,7 @@
     if(res.error){ toast('Could not save: ' + res.error.message); return; }
     xpSettingsRow = res.data || row; document.getElementById('xpSettings').open = false;
     renderXeroPosting(); toast('Xero settings saved.');
+    setTimeout(function(){ xpAutoAt = 0; xpAutoPost(); }, 0);
   });
   document.getElementById('chgXero').addEventListener('change', function(e){
     var t = e.target;
@@ -572,13 +576,13 @@
     if(t.checked) xpSel[id] = true; else delete xpSel[id];
     renderXpSelInfo();
   });
-  document.getElementById('xpPostBtn').addEventListener('click', async function(){
-    var rows = xpRows().rows.filter(function(r){ return xpSel[r.inv.id]; });
-    if(!rows.length || xpBusy) return;
-    var total = rows.reduce(function(t, r){ return t + r.amount; }, 0);
-    if(!await djAsk('Create ' + rows.length + ' draft interest invoice' + (rows.length === 1 ? '' : 's') + ' in Xero, totalling ' + money(total) + '?\n\nThey stay as drafts until you approve them in Xero.')) return;
-    xpBusy = true; renderXpSelInfo();
+  /* Posting interest to Xero (12 Dec 2026): automatic when an invoice's charges are applied (approved in manual mode,
+     or charging under the rules in automatic mode). DebtJet creates one DRAFT interest invoice per overdue invoice; nothing
+     is approved or sent until the business approves it in Xero. Interest that builds up after the first posting stays in
+     the list for a top-up, so Xero doesn't get a new draft every day. The server refuses any period already posted. */
+  async function xpPost(rows){
     var ok = 0, failed = [];
+    xpBusy = true; renderXpSelInfo();
     try {
       for(var k = 0; k < rows.length; k += 25){
         var batch = rows.slice(k, k + 25);
@@ -594,8 +598,29 @@
     } finally { xpBusy = false; }
     await loadChargeContext();
     renderXeroPosting(); renderChargesPortal();
-    if(failed.length) alertList((ok ? ok + ' draft' + (ok === 1 ? '' : 's') + ' created in Xero. ' : '') + failed.length + ' couldn’t be posted:', failed);
-    else toast(ok + ' draft invoice' + (ok === 1 ? '' : 's') + ' created in Xero.');
+    return { ok: ok, failed: failed };
+  }
+  function xpSetupReady(){ var s = xpSettingsRow || {}; return !!(s.account_code && (s.line_amount_types === 'NoTax' || s.tax_type)); }
+  var xpAutoAt = 0;
+  async function xpAutoPost(onlyIds){
+    if(!xeroConnected || !currentOrg || !xpCanEdit() || xpBusy || !xpSetupReady()) return;
+    if(!onlyIds && Date.now() - xpAutoAt < 10 * 60 * 1000) return;
+    if(!onlyIds) xpAutoAt = Date.now();
+    var want = onlyIds ? {} : null; (onlyIds || []).forEach(function(id){ want[id] = true; });
+    var rows = xpRows().rows.filter(function(r){ return r.posted === 0 && (!want || want[r.inv.id]); });
+    if(!rows.length) return;
+    var res = await xpPost(rows);
+    if(res.failed.length) alertList((res.ok ? res.ok + ' interest draft' + (res.ok === 1 ? '' : 's') + ' created in Xero. ' : '') + res.failed.length + ' couldn’t be posted automatically:', res.failed);
+    else if(res.ok) toast(res.ok + ' interest draft' + (res.ok === 1 ? '' : 's') + ' created in Xero, ready for you to approve there.');
+  }
+  document.getElementById('xpPostBtn').addEventListener('click', async function(){
+    var rows = xpRows().rows.filter(function(r){ return xpSel[r.inv.id]; });
+    if(!rows.length || xpBusy) return;
+    var total = rows.reduce(function(t, r){ return t + r.amount; }, 0);
+    if(!await djAsk('Create ' + rows.length + ' draft interest invoice' + (rows.length === 1 ? '' : 's') + ' in Xero, totalling ' + money(total) + '?\n\nThey stay as drafts until you approve them in Xero.', { ok: 'Create drafts' })) return;
+    var res = await xpPost(rows);
+    if(res.failed.length) alertList((res.ok ? res.ok + ' draft' + (res.ok === 1 ? '' : 's') + ' created in Xero. ' : '') + res.failed.length + ' couldn’t be posted:', res.failed);
+    else toast(res.ok + ' draft invoice' + (res.ok === 1 ? '' : 's') + ' created in Xero.');
   });
   function alertList(head, lines){ return djAsk(head + '\n\n• ' + lines.slice(0, 15).join('\n• ') + (lines.length > 15 ? '\n…and ' + (lines.length - 15) + ' more' : ''), { cancel: false, ok: 'OK' }); }
 
