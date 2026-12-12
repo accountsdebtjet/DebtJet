@@ -1969,3 +1969,5 @@
   @media (max-width:860px){ .tinfo-dl{grid-template-columns:1fr;} }
   .who-wrap{overflow-x:auto;max-width:100%;}
   @media (max-width:860px){ .who-table{min-width:640px;} }
+  .org-switch{display:block;width:100%;margin-top:6px;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--ink);}
+  .org-switch[hidden]{display:none;}

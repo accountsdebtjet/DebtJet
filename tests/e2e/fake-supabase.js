@@ -122,6 +122,22 @@ window.termsBaseline=termsBaseline; window.termsEvNeeds=termsEvNeeds; window.ter
     Object.keys(seedIds).map(function(id){return {id:id};}).forEach(function(dd,ix){ DB.terms_acceptances.push({id:'acc-'+ix,org_id:'org1',document_id:'seed-terms',debtor_id:dd.id,group_id:null,accepted_on:'2026-01-01',accepted_how:'signed_credit_application',note:null,evidence_grade:'evidence'});
       DB.terms_evidence.push({id:'ev-'+ix,org_id:'org1',acceptance_id:'acc-'+ix,source:'upload',grade:'evidence',storage_path:'org1/evidence/seed.pdf',file_name:'Signed credit application.pdf'}); });
   }
+  // A test can set window.__DATASET (tests/e2e/dataset/dataset.json) to replace the seed with six months of made-up history.
+  // The fake has no joins, so the embedded shapes the app selects are built here.
+  if(window.__DATASET){
+    var T=JSON.parse(JSON.stringify(window.__DATASET.tables)), byId=function(a){ var m={}; a.forEach(function(x){ m[x.id]=x; }); return m; };
+    Object.keys(T).forEach(function(k){ T[k].forEach(function(r){ if('org_id' in r) r.org_id='org1'; }); });
+    var dm=byId(T.debtors), im=byId(T.invoices), cm=byId(T.cases);
+    T.invoices.forEach(function(i){ i.debtors=dm[i.debtor_id]; });
+    T.cases.forEach(function(c){ c.debtors=dm[c.debtor_id]; c.invoices=T.invoices.filter(function(i){ return i.case_id===c.id; }); c.payments=T.payments.filter(function(p){ return p.case_id===c.id; }); });
+    T.payments.forEach(function(p){ var i=im[p.invoice_id]; p.invoice=i?{invoice_number:i.invoice_number}:null; });
+    T.case_notes.forEach(function(n){ var i=im[n.invoice_id]; n.invoice=i?{invoice_number:i.invoice_number}:null; });
+    T.letters.forEach(function(l){ var c=cm[l.case_id]; l.cases=c?{debtors:{name:dm[c.debtor_id].name}}:null; });
+    T.org_members=[{org_id:'org1',role:(window.__ROLE||'owner'),organizations:{name:T.organizations[0].name}}];
+    T.organizations[0].id='org1';
+    ['letter_templates','charge_postings','charge_posting_settings','payment_detail_changes','clause_library','statement_templates','debtor_portal_tokens','integration_connections','xero_connections'].forEach(function(k){ T[k]=T[k]||[]; });
+    Object.keys(DB).forEach(function(k){ delete DB[k]; }); Object.assign(DB,T);
+  }
   window.__DB=DB; window.__writes=[];
   // Emulates the activity_feed view (supabase/migrations/20261204120000_activity_feed.sql): one row per thing that happened.
   function fakeActivity(){

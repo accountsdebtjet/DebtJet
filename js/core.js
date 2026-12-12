@@ -124,14 +124,30 @@
   document.getElementById('signOutBtn').addEventListener('click', signOut);
 
   /* ---------- boot / org resolution ---------- */
+  var orgMemberships = [];
+  function renderOrgSwitch(){
+    var sel = document.getElementById('orgSwitch'); if(!sel) return;
+    sel.hidden = orgMemberships.length < 2;
+    sel.innerHTML = orgMemberships.map(function(o){ return '<option value="' + escapeHtml(o.id) + '"' + (currentOrg && o.id === currentOrg.id ? ' selected' : '') + '>' + escapeHtml(o.name) + '</option>'; }).join('');
+  }
+  document.getElementById('orgSwitch').addEventListener('change', function(){
+    try { localStorage.setItem('dj.org', this.value); } catch(e){}
+    window.location.reload();
+  });
   async function boot(){
-    var r = await sb.from('org_members').select('org_id, role, organizations(name)').eq('user_id', session.user.id).limit(1).maybeSingle();
-    if(r.error || !r.data){
+    // A person can belong to more than one organisation (for example a test organisation). The last one used is remembered.
+    var r = await sb.from('org_members').select('org_id, role, organizations(name)').eq('user_id', session.user.id).order('created_at', { ascending: true });
+    var mems = (r.data || []).filter(function(m){ return m.org_id; });
+    if(r.error || !mems.length){
       document.getElementById('onboardingEmail').textContent = session.user.email;
       showTopLevel('onboarding');
       return;
     }
-    currentOrg = { id: r.data.org_id, role: r.data.role, name: r.data.organizations ? r.data.organizations.name : 'Your organization' };
+    var want = null; try { want = localStorage.getItem('dj.org'); } catch(e){}
+    var m = mems.filter(function(x){ return x.org_id === want; })[0] || mems[0];
+    orgMemberships = mems.map(function(x){ return { id: x.org_id, role: x.role, name: x.organizations ? x.organizations.name : 'Your organization' }; });
+    currentOrg = { id: m.org_id, role: m.role, name: m.organizations ? m.organizations.name : 'Your organization' };
+    renderOrgSwitch();
     document.getElementById('sidebarEmail').textContent = session.user.email;
     document.getElementById('sidebarOrg').textContent = currentOrg.name + ' · ' + currentOrg.role;
     document.getElementById('sidebarAvatar').textContent = (session.user.email || '?').slice(0,2).toUpperCase();
